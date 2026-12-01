@@ -3,9 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Relota Logistique{% endblock %} — Raïna Elota</title>
+  <title>{% block title %}Bmagik{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/png" href="{% static 'logistique/img/logo-bmagik.png' %}">
   <link rel="stylesheet" href="{% static 'logistique/css/app.css' %}">
   <script>try { if (localStorage.getItem('menu-replie') === '1' && window.innerWidth > 900) document.documentElement.classList.add('menu-replie'); } catch (e) {}</script>
   <style>
@@ -14,6 +15,21 @@
     .menu-replie .sidebar { display: none !important; }
     .menu-replie .app { display: block !important; padding-left: 0 !important; }
     .menu-replie .main { margin-left: 0 !important; width: 100% !important; max-width: none !important; }
+
+    /* Identité Bmagik, version douce : menu clair, indigo léger en accent, jaune de l'étincelle */
+    :root { --bmagik: #5a44c8; --bmagik-texte: #4a35b8; --bmagik-etincelle: #fcc81b; }
+    .sidebar { background: var(--carte) !important; border-right: 1px solid var(--bord); }
+    .brand { text-align: center; }
+    .brand-logo-img { display: block; width: 110px; max-width: 70%; height: auto; margin: 0 auto 4px; }
+    .brand-sous, .slogan { color: var(--texte-2) !important; }
+    .nav a { color: var(--texte-2) !important; }
+    .nav a:hover { background: color-mix(in srgb, var(--bmagik) 8%, transparent) !important; }
+    .nav a.actif { background: color-mix(in srgb, var(--bmagik) 13%, transparent) !important; color: var(--bmagik-texte) !important;
+      font-weight: 600; box-shadow: inset 3px 0 0 var(--bmagik-etincelle); }
+    .topbar .icone-titre { background: color-mix(in srgb, var(--bmagik) 13%, transparent) !important; color: var(--bmagik-texte) !important; }
+    .avatar { background: var(--bmagik) !important; color: #fff !important; }
+    .btn-primary, .btn.primaire { background: var(--bmagik) !important; border-color: var(--bmagik) !important; }
+    .btn-primary:hover, .btn.primaire:hover { filter: brightness(.92); }
   </style>
   {% include "logistique/_head_app.html" %}
   <script src="{% static 'logistique/vendor/lucide.min.js' %}"></script>
@@ -23,9 +39,9 @@
 <div class="app">
   <aside class="sidebar" id="sidebar">
     <div class="brand">
-      <div class="brand-logo"><i data-lucide="leaf"></i></div>
-      <div class="brand-nom">RELOTA LOGISTIQUE</div>
-      <div class="brand-sous">Établissement Raïna Elota</div>
+      <img class="brand-logo-img" id="logo-brand" src="{% static 'logistique/img/logo-bmagik.png' %}"
+           data-clair="{% static 'logistique/img/logo-bmagik.png' %}" data-sombre="{% static 'logistique/img/logo-bmagik-blanc.png' %}" alt="Bmagik">
+      <div class="brand-sous">Logistique</div>
     </div>
     <nav class="nav">
       {% if peut_gerer %}
@@ -111,8 +127,8 @@
   lucide.createIcons();
   // Palette commune des graphiques
   window.APP = {
-    vert: '#1a56a6', vertClair: '#8db8f0', bleu: '#7c4dd6', orange: '#e0a24b', rouge: '#d64545',
-    palette: ['#1a56a6', '#3b7de0', '#8db8f0', '#0f3a6e', '#e0a24b', '#7c4dd6', '#d64545', '#5b667a'],
+    vert: '#5a44c8', vertClair: '#c4baf3', bleu: '#8a78e0', orange: '#fcc81b', rouge: '#d64545',
+    palette: ['#5a44c8', '#8a78e0', '#c4baf3', '#3b2a99', '#fcc81b', '#8e7be6', '#d64545', '#5b667a'],
     fcfa: v => new Intl.NumberFormat('fr-FR').format(v) + ' FCFA',
   };
   // Couleurs des graphiques tirées du thème (clair / sombre)
@@ -122,7 +138,7 @@
     Chart.defaults.color = css('--texte-2');
     Chart.defaults.borderColor = css('--bord');
     Chart.defaults.elements.arc.borderColor = css('--carte');
-    APP.vert = Theme.sombre() ? '#4d8ae6' : '#1a56a6';
+    APP.vert = Theme.sombre() ? '#9a88ea' : '#5a44c8';
     Object.values(Chart.instances).forEach(c => {
       Object.values(c.options.scales || {}).forEach(sc => {
         if (sc.grid) sc.grid.color = css('--bord');
@@ -153,7 +169,9 @@
       const [i, t] = infos[Theme.get()];
       b.innerHTML = '<i data-lucide="' + i + '"></i>'; b.title = t; b.setAttribute('aria-label', t);
       lucide.createIcons();
-      const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = Theme.sombre() ? '#0a1426' : '#0f3a6e';
+      const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = Theme.sombre() ? '#14122b' : '#5a44c8';
+      document.documentElement.style.setProperty('--bmagik-texte', Theme.sombre() ? '#b8aaf2' : '#4a35b8');
+      const lg = document.getElementById('logo-brand'); if (lg) lg.src = Theme.sombre() ? lg.dataset.sombre : lg.dataset.clair;
     }
     if (b) { b.onclick = () => Theme.suivant(); icone(); }
     document.addEventListener('theme-change', () => { if (b) icone(); couleursGraphiques(); });
