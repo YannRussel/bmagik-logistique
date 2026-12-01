@@ -1,0 +1,21 @@
+{% extends "logistique/base.html" %}
+{% block title %}{% if produit %}Modifier{% else %}Nouvel article{% endif %}{% endblock %}
+{% block icone %}package{% endblock %}
+{% block h1 %}{% if produit %}Modifier « {{ produit.nom }} »{% else %}Nouvel article{% endif %}{% endblock %}
+{% block sous_titre %}Le prix unitaire sert à calculer le coût de chaque site{% endblock %}
+{% block content %}
+<div class="carte" style="max-width:620px">
+  <form method="post">{% csrf_token %}
+    {% include "logistique/_champs.html" %}
+    {% if not produit %}
+      <div class="champ"><label for="stock_initial">Stock initial au dépôt</label>
+        <input type="number" min="0" name="stock_initial" id="stock_initial" value="0">
+        <div class="aide">Optionnel — enregistré comme une première entrée de stock.</div></div>
+    {% endif %}
+    <div class="barre-actions">
+      <button class="btn btn-primaire" type="submit"><i data-lucide="check"></i> Enregistrer</button>
+      <a class="btn" href="{% if produit %}{% url 'produit_detail' produit.pk %}{% else %}{% url 'produit_list' %}{% endif %}">Annuler</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

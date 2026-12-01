@@ -1,0 +1,194 @@
+{% load relota %}{% load static %}<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Relota Logistique{% endblock %} — Raïna Elota</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'logistique/css/app.css' %}">
+  <script>try { if (localStorage.getItem('menu-replie') === '1' && window.innerWidth > 900) document.documentElement.classList.add('menu-replie'); } catch (e) {}</script>
+  <style>
+    /* Menu de gauche repliable aussi sur ordinateur : le contenu prend toute la largeur */
+    .topbar .burger { display: inline-flex !important; align-items: center; justify-content: center; }
+    .menu-replie .sidebar { display: none !important; }
+    .menu-replie .app { display: block !important; padding-left: 0 !important; }
+    .menu-replie .main { margin-left: 0 !important; width: 100% !important; max-width: none !important; }
+  </style>
+  {% include "logistique/_head_app.html" %}
+  <script src="{% static 'logistique/vendor/lucide.min.js' %}"></script>
+  <script src="{% static 'logistique/vendor/chart.umd.min.js' %}"></script>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-logo"><i data-lucide="leaf"></i></div>
+      <div class="brand-nom">RELOTA LOGISTIQUE</div>
+      <div class="brand-sous">Établissement Raïna Elota</div>
+    </div>
+    <nav class="nav">
+      {% if peut_gerer %}
+        <a href="{% url 'dashboard' %}" class="{% if page == 'dashboard' %}actif{% endif %}"><i data-lucide="home"></i> Tableau de bord</a>
+        <a href="{% url 'produit_list' %}" class="{% if page == 'stocks' %}actif{% endif %}"><i data-lucide="boxes"></i> Stocks</a>
+        <a href="{% url 'entree_list' %}" class="{% if page == 'entrees' %}actif{% endif %}"><i data-lucide="package-plus"></i> Entrées fournisseurs</a>
+        <a href="{% url 'fournisseur_list' %}" class="{% if page == 'fournisseurs' %}actif{% endif %}"><i data-lucide="building"></i> Fournisseurs</a>
+        <a href="{% url 'site_list' %}" class="{% if page == 'sites' %}actif{% endif %}"><i data-lucide="map-pin"></i> Sites</a>
+        <a href="{% url 'sortie_list' %}" class="{% if page == 'sorties' %}actif{% endif %}"><i data-lucide="truck"></i> Sorties vers sites</a>
+        <a href="{% url 'reception_list' %}" class="{% if page == 'receptions' %}actif{% endif %}"><i data-lucide="clipboard-check"></i> Réceptions
+          {% if nb_en_attente %}<span class="pastille">{{ nb_en_attente }}</span>{% endif %}</a>
+        <a href="{% url 'demande_list' %}" class="{% if page == 'demandes' %}actif{% endif %}"><i data-lucide="clipboard-list"></i> Demandes
+          {% if nb_demandes %}<span class="pastille">{{ nb_demandes }}</span>{% endif %}</a>
+        <a href="{% url 'signalement_list' %}" class="{% if page == 'signalements' %}actif{% endif %}"><i data-lucide="bell-ring"></i> Signalements
+          {% if nb_signalements %}<span class="pastille rouge">{{ nb_signalements }}</span>{% endif %}</a>
+        <a href="{% url 'appro_mois' %}" class="{% if page == 'appro_mois' %}actif{% endif %}"><i data-lucide="calendar-range"></i> Approvisionnements du mois</a>
+        <a href="{% url 'mouvement_list' %}" class="{% if page == 'mouvements' %}actif{% endif %}"><i data-lucide="arrow-left-right"></i> Mouvements</a>
+        {% if est_super_admin %}
+          <a href="{% url 'rapport' %}" class="{% if page == 'rapports' %}actif{% endif %}"><i data-lucide="bar-chart-3"></i> Coût par site</a>
+          <a href="{% url 'user_list' %}" class="{% if page == 'utilisateurs' %}actif{% endif %}"><i data-lucide="users"></i> Utilisateurs &amp; rôles</a>
+        {% endif %}
+      {% elif est_controleur %}
+        <a href="{% url 'reception_list' %}" class="{% if page == 'receptions' %}actif{% endif %}"><i data-lucide="clipboard-check"></i> Mes réceptions
+          {% if nb_en_attente %}<span class="pastille">{{ nb_en_attente }}</span>{% endif %}</a>
+        <a href="{% url 'mon_stock' %}" class="{% if page == 'mon_stock' %}actif{% endif %}"><i data-lucide="package"></i> Stock de mon site
+          {% if nb_alertes_site %}<span class="pastille rouge">{{ nb_alertes_site }}</span>{% endif %}</a>
+        <a href="{% url 'utilisation_create' %}" class="{% if page == 'utilisation' %}actif{% endif %}"><i data-lucide="pencil-line"></i> Noter mes utilisations</a>
+        <a href="{% url 'demande_create' %}" class="{% if page == 'demander' %}actif{% endif %}"><i data-lucide="clipboard-plus"></i> Demander des produits</a>
+        <a href="{% url 'demande_list' %}" class="{% if page == 'demandes' or page == 'mes_demandes' %}actif{% endif %}"><i data-lucide="clipboard-list"></i> Mes demandes
+          {% if nb_demandes %}<span class="pastille">{{ nb_demandes }}</span>{% endif %}</a>
+        {% if est_controleur_general %}<a href="{% url 'appro_mois' %}" class="{% if page == 'appro_mois' %}actif{% endif %}"><i data-lucide="calendar-range"></i> Approvisionnements du mois</a>{% endif %}
+      {% endif %}
+      <div class="nav-sep"></div>
+      <a href="{% url 'notifications' %}" class="{% if page == 'notifications' %}actif{% endif %}"><i data-lucide="smartphone"></i> Alertes sur mon téléphone</a>
+      {% if est_super_admin and user.is_staff %}<a href="{% url 'admin:index' %}"><i data-lucide="settings"></i> Paramètres avancés</a>{% endif %}
+      <form method="post" action="{% url 'logout' %}">{% csrf_token %}
+        <a href="#" onclick="this.closest('form').submit(); return false;"><i data-lucide="log-out"></i> Déconnexion</a>
+      </form>
+    </nav>
+    <div class="slogan">DES SITES PROPRES,<br>DES ESPACES MEILLEURS</div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <button class="burger" type="button" onclick="basculerMenu()" title="Replier / afficher le menu" aria-label="Replier ou afficher le menu"><i data-lucide="menu"></i></button>
+      <div class="titre">
+        <div class="icone-titre"><i data-lucide="{% block icone %}layout-dashboard{% endblock %}"></i></div>
+        <div>
+          <h1>{% block h1 %}{% endblock %}</h1>
+          <div class="sous-titre">{% block sous_titre %}{% endblock %}</div>
+        </div>
+      </div>
+      {% block topbar_extra %}{% endblock %}
+      <button class="btn btn-theme" id="btn-theme" type="button" title="Thème"><i data-lucide="monitor"></i></button>
+      <div class="user-chip">
+        <div class="avatar">{{ user.first_name|default:user.username|first|upper }}</div>
+        <div class="nom"><strong>{{ user|nom }}</strong>
+          <small>{% if est_super_admin %}Super administrateur{% elif est_magasinier %}Magasinier{% elif est_controleur %}Contrôleur de site{% endif %}</small></div>
+      </div>
+    </header>
+
+    {% if messages %}
+      <div class="messages">
+        {% for m in messages %}<div class="msg msg-{{ m.tags }}">{{ m }}</div>{% endfor %}
+      </div>
+    {% endif %}
+
+    {% block content %}{% endblock %}
+  </main>
+</div>
+
+<script>
+  // Menu : sur téléphone il s'ouvre par-dessus la page ; sur ordinateur il se replie pour libérer toute la largeur
+  function basculerMenu() {
+    const sb = document.getElementById('sidebar'), h = document.documentElement;
+    const sauver = v => { try { localStorage.setItem('menu-replie', v); } catch (e) {} };
+    const r = sb.getBoundingClientRect();
+    const horsEcran = r.width === 0 || r.right <= 0 || r.left >= window.innerWidth;
+    if (h.classList.contains('menu-replie')) { h.classList.remove('menu-replie'); sauver('0'); return; }
+    if (horsEcran || sb.classList.contains('ouvert')) { sb.classList.toggle('ouvert'); return; }
+    h.classList.add('menu-replie'); sauver('1');
+  }
+  lucide.createIcons();
+  // Palette commune des graphiques
+  window.APP = {
+    vert: '#1a56a6', vertClair: '#8db8f0', bleu: '#7c4dd6', orange: '#e0a24b', rouge: '#d64545',
+    palette: ['#1a56a6', '#3b7de0', '#8db8f0', '#0f3a6e', '#e0a24b', '#7c4dd6', '#d64545', '#5b667a'],
+    fcfa: v => new Intl.NumberFormat('fr-FR').format(v) + ' FCFA',
+  };
+  // Couleurs des graphiques tirées du thème (clair / sombre)
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  function couleursGraphiques() {
+    if (!window.Chart) return;
+    Chart.defaults.color = css('--texte-2');
+    Chart.defaults.borderColor = css('--bord');
+    Chart.defaults.elements.arc.borderColor = css('--carte');
+    APP.vert = Theme.sombre() ? '#4d8ae6' : '#1a56a6';
+    Object.values(Chart.instances).forEach(c => {
+      Object.values(c.options.scales || {}).forEach(sc => {
+        if (sc.grid) sc.grid.color = css('--bord');
+        if (sc.ticks) sc.ticks.color = css('--texte-2');
+        if (sc.title) sc.title.color = css('--texte-2');
+        if (sc.border) sc.border.color = css('--bord');
+      });
+      if (c.options.plugins && c.options.plugins.legend) c.options.plugins.legend.labels.color = css('--texte-2');
+      c.data.datasets.forEach(d => {
+        if (c.config.type === 'doughnut') d.borderColor = css('--carte');
+        if (d._brand) { if (c.config.type === 'line') d.borderColor = APP.vert; else d.backgroundColor = APP.vert; }
+      });
+      c.update();
+    });
+  }
+  if (window.Chart) {
+    Chart.defaults.font.family = '"Plus Jakarta Sans", system-ui, sans-serif';
+    Chart.defaults.plugins.legend.display = false;
+    Chart.defaults.maintainAspectRatio = false;
+    couleursGraphiques();
+  }
+
+  // Bouton de thème : Automatique → Sombre → Clair
+  (function () {
+    const b = document.getElementById('btn-theme');
+    const infos = { '': ['monitor', 'Thème : automatique'], dark: ['moon', 'Thème : sombre'], light: ['sun', 'Thème : clair'] };
+    function icone() {
+      const [i, t] = infos[Theme.get()];
+      b.innerHTML = '<i data-lucide="' + i + '"></i>'; b.title = t; b.setAttribute('aria-label', t);
+      lucide.createIcons();
+      const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = Theme.sombre() ? '#0a1426' : '#0f3a6e';
+    }
+    if (b) { b.onclick = () => Theme.suivant(); icone(); }
+    document.addEventListener('theme-change', () => { if (b) icone(); couleursGraphiques(); });
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+      if (!Theme.get()) document.dispatchEvent(new Event('theme-change'));
+    });
+  })();
+  function data(id) { const el = document.getElementById(id); return el ? JSON.parse(el.textContent) : null; }
+
+  // Graphique à barres : verticales sur ordinateur, horizontales sur téléphone (noms lisibles)
+  APP.mobile = () => window.matchMedia('(max-width: 700px)').matches;
+  APP.compact = v => new Intl.NumberFormat('fr-FR', { notation: 'compact' }).format(v);
+  APP.barres = function (canvas, labels, series, o = {}) {
+    if (!canvas) return;
+    const horiz = o.horizontal || APP.mobile();
+    if (horiz) {  // une ligne par élément : la hauteur suit le nombre de barres
+      canvas.parentElement.style.height = Math.max(160, labels.length * (series.length > 1 ? 38 : 32) + 50) + 'px';
+    }
+    const valeur = horiz ? 'x' : 'y', cat = horiz ? 'y' : 'x';
+    const scales = {
+      [valeur]: { beginAtZero: true, stacked: !!o.empile, ticks: { callback: v => o.fcfa ? APP.compact(v) : v },
+                  title: { display: !!o.titre && !APP.mobile(), text: o.titre } },
+      [cat]: { stacked: !!o.empile, grid: { display: false },
+               ticks: { autoSkip: false, callback: function (v) { const t = this.getLabelForValue(v);
+                 return horiz && t.length > 18 ? t.slice(0, 17) + '…' : t; } } },
+    };
+    return new Chart(canvas, {
+      type: 'bar',
+      data: { labels, datasets: series.map(s => ({ borderRadius: 5, maxBarThickness: horiz ? 22 : 46, ...s })) },
+      options: { indexAxis: horiz ? 'y' : 'x', scales,
+        plugins: { legend: { display: series.length > 1, position: 'bottom' },
+                   tooltip: { callbacks: { label: c => (series.length > 1 ? c.dataset.label + ' : ' : '') + (o.fcfa ? APP.fcfa(c.raw) : c.raw) } } } },
+    });
+  };
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

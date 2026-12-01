@@ -1,0 +1,22 @@
+{% load relota %}<!doctype html>
+<html lang="fr"><body style="margin:0;background:#f4f6f9;font-family:Arial,Helvetica,sans-serif;color:#14203a">
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f6f9;padding:24px 0"><tr><td align="center">
+<table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:12px;overflow:hidden">
+  <tr><td style="background:#0f3a6e;color:#ffffff;padding:22px 28px">
+    <div style="font-size:18px;font-weight:bold;letter-spacing:2px">RELOTA LOGISTIQUE</div>
+    <div style="font-size:12px;opacity:.8">Établissement Raïna Elota</div>
+  </td></tr>
+  <tr><td style="padding:24px 28px">
+    <div style="display:inline-block;background:#fdecec;color:#d64545;font-weight:bold;font-size:12px;padding:4px 10px;border-radius:99px">⚠ {{ sig.get_type_display }}</div>
+    <h2 style="margin:12px 0 16px;font-size:19px">{{ sig.site.nom }}{% if sig.produit %} — {{ sig.produit.nom }}{% endif %}</h2>
+    <table cellpadding="6" cellspacing="0" style="font-size:14px">
+      {% if sig.quantite_souhaitee %}<tr><td style="color:#5b667a">Quantité souhaitée</td><td><strong>{{ sig.quantite_souhaitee }}{% if sig.produit %} {{ sig.produit.unite }}{% endif %}</strong></td></tr>{% endif %}
+      <tr><td style="color:#5b667a">Signalé le</td><td>{{ sig.cree_le|date:"d/m/Y à H:i" }}{% if sig.cree_par %} par {{ sig.cree_par|nom }}{% endif %}</td></tr>
+    </table>
+    {% if sig.message %}<p style="background:#fdf1e3;border-radius:8px;padding:12px;font-size:14px">{{ sig.message }}</p>{% endif %}
+    <p style="margin-top:22px"><a href="{{ lien }}" style="background:#0f3a6e;color:#ffffff;padding:11px 20px;border-radius:8px;text-decoration:none;font-weight:bold">Traiter le signalement</a></p>
+  </td></tr>
+  <tr><td style="padding:14px 28px;background:#f2f6fd;color:#5b667a;font-size:11px;letter-spacing:1px">DES SITES PROPRES, DES ESPACES MEILLEURS</td></tr>
+</table>
+</td></tr></table>
+</body></html>

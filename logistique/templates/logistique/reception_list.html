@@ -1,0 +1,56 @@
+{% extends "logistique/base.html" %}{% load relota %}
+{% block title %}Réceptions{% endblock %}
+{% block icone %}clipboard-check{% endblock %}
+{% block h1 %}{% if est_controleur %}Mes réceptions{% else %}Réceptions à confirmer{% endif %}{% endblock %}
+{% block sous_titre %}{% if est_controleur %}{% for s in mes_sites %}{{ s.nom }}{% if not forloop.last %} · {% endif %}{% empty %}Aucun site ne vous est encore affecté{% endfor %}{% else %}Livraisons envoyées que les contrôleurs n'ont pas encore validées{% endif %}{% endblock %}
+
+{% block content %}
+{% if est_controleur %}
+<div class="barre-actions">
+  <a class="btn btn-primaire" href="{% url 'utilisation_create' %}"><i data-lucide="pencil-line"></i> Noter mes utilisations</a>
+  <a class="btn" href="{% url 'demande_create' %}"><i data-lucide="clipboard-plus"></i> Demander des produits</a>
+  <a class="btn" href="{% url 'mon_stock' %}"><i data-lucide="package"></i> Stock de mon site</a>
+</div>
+{% if alertes_site %}
+<div class="carte" style="margin-bottom:16px;border-color:var(--rouge-bord)">
+  <div class="carte-tete"><h2><i data-lucide="triangle-alert" style="color:var(--rouge)"></i> Produits sous le seuil sur vos sites</h2></div>
+  <table>
+    {% for ss in alertes_site %}<tr><td class="fort">{{ ss.produit.nom }}<div class="muted" style="font-weight:400;font-size:12px">{{ ss.site.nom }}</div></td>
+      <td class="num {% if ss.statut == 'critique' %}rouge-txt{% else %}orange-txt{% endif %}">{{ ss.quantite }} / {{ ss.seuil_effectif }}</td></tr>{% endfor %}
+  </table>
+  <p class="muted" style="margin:10px 0 0;font-size:12.5px">Le magasin a été prévenu automatiquement.</p>
+</div>
+{% endif %}
+{% endif %}
+<h2 style="font-size:16px;margin-bottom:12px">À confirmer ({{ a_confirmer|length }})</h2>
+{% for s in a_confirmer %}
+  <a class="carte carte-livraison" href="{% if s.site.controleur_id == user.pk or est_super_admin or est_controleur_general %}{% url 'reception' s.pk %}{% else %}{% url 'sortie_detail' s.pk %}{% endif %}">
+    <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+      <div class="ic bleu" style="width:46px;height:46px;border-radius:12px;display:grid;place-items:center"><i data-lucide="truck"></i></div>
+      <div style="flex:1;min-width:180px">
+        <strong style="font-size:15px">{{ s.site.nom }}</strong>
+        <div class="muted">{{ s.numero }} · envoyé le {{ s.date_sortie|date:"d/m à H:i" }} · {{ s.nb_articles }} articles</div>
+        <div class="muted" style="font-size:12.5px">{% for l in s.lignes.all %}{{ l.produit.nom }} ×{{ l.quantite_envoyee }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+      </div>
+      {% if s.site.controleur_id == user.pk or est_super_admin or est_controleur_general %}<span class="btn btn-primaire">Confirmer →</span>
+      {% else %}<span class="muted">Attente : {{ s.site.controleur|nom:"aucun contrôleur" }}</span>{% endif %}
+    </div>
+  </a>
+{% empty %}
+  <div class="carte vide" style="margin-bottom:16px"><i data-lucide="check-circle-2" style="width:32px;height:32px;color:var(--brand-500)"></i><br>Aucune livraison en attente.</div>
+{% endfor %}
+
+<h2 style="font-size:16px;margin:24px 0 12px">Déjà traitées</h2>
+<div class="carte">
+  <table>
+    {% for s in historique %}
+    <tr>
+      <td><a class="fort" href="{% url 'sortie_detail' s.pk %}">{{ s.numero }}</a>
+        <div class="muted" style="font-size:12px">{{ s.site.nom }} · {{ s.date_reception|default:s.date_sortie|date:"d/m/Y" }}</div></td>
+      <td class="num">{% if s.statut != 'annulee' %}{{ s.nb_recus }}/{{ s.nb_articles }}{% endif %}</td>
+      <td class="num"><span class="badge b-{{ s.statut }}">{% if s.statut == 'partielle' %}Partielle{% else %}{{ s.get_statut_display }}{% endif %}</span></td>
+    </tr>
+    {% empty %}<tr><td class="vide">Aucune livraison traitée.</td></tr>{% endfor %}
+  </table>
+</div>
+{% endblock %}

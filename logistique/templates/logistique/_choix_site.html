@@ -1,0 +1,40 @@
+{% if sites|length > 1 %}
+{% if sites|length <= 5 %}
+{# Peu de sites : des onglets, un clic suffit #}
+<div class="choix-sites">
+  {% for s in sites %}<a class="onglet {% if s.pk == site.pk %}actif{% endif %}" href="?site={{ s.pk }}">{{ s.nom }}</a>{% endfor %}
+</div>
+{% else %}
+{# Beaucoup de sites : une liste déroulante (avec recherche au-delà de 10 sites) #}
+<form method="get" class="choix-sites-liste">
+  <label for="choix-site"><i data-lucide="map-pin"></i> Site</label>
+  {% if sites|length > 10 %}<input type="search" id="filtre-site" placeholder="Rechercher parmi vos {{ sites|length }} sites…" autocomplete="off">{% endif %}
+  <select name="site" id="choix-site" onchange="if (this.value) this.form.submit()">
+    {% for s in sites %}<option value="{{ s.pk }}" {% if s.pk == site.pk %}selected{% endif %}>{{ s.nom }}{% if s.zone %} — {{ s.zone }}{% endif %}</option>{% endfor %}
+  </select>
+  <span class="muted">{{ sites|length }} sites</span>
+</form>
+{% if sites|length > 10 %}
+<script>
+(() => {
+  const f = document.getElementById('filtre-site'), sel = document.getElementById('choix-site');
+  const toutes = [...sel.options].map(o => ({v: o.value, t: o.text, s: o.selected}));
+  f.addEventListener('input', () => {
+    const q = f.value.trim().toLowerCase();
+    const garde = toutes.filter(o => !q || o.t.toLowerCase().includes(q));
+    sel.innerHTML = '';
+    garde.forEach(o => sel.add(new Option(o.t, o.v, false, o.s)));
+    if (!garde.some(o => o.s)) sel.add(new Option('— ' + garde.length + ' résultat' + (garde.length > 1 ? 's' : '') + ', choisissez —', '', true, true), 0);
+  });
+  // Entrée dans la recherche : ouvre le premier site trouvé
+  f.addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const o = [...sel.options].find(o => o.value);
+    if (o) { sel.value = o.value; sel.form.submit(); }
+  });
+})();
+</script>
+{% endif %}
+{% endif %}
+{% endif %}

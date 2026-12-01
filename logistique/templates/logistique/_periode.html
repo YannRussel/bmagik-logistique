@@ -1,0 +1,14 @@
+{% load relota %}{% periodes_passees as passe %}
+<form method="get" class="filtres">
+  {% for k, v in request.GET.items %}{% if k != 'periode' and k != 'du' and k != 'au' %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endif %}{% endfor %}
+  <select name="periode" onchange="this.form.submit()">
+    {% for code, lib in periodes %}<option value="{{ code }}" {% if code == periode %}selected{% endif %}>{{ lib }}</option>{% endfor %}
+    {% if passe.mois %}<optgroup label="Mois précédents">
+      {% for code, lib in passe.mois %}<option value="{{ code }}" {% if code == periode %}selected{% endif %}>{{ lib }}</option>{% endfor %}
+    </optgroup>{% endif %}
+    {% if passe.annees %}<optgroup label="Années précédentes">
+      {% for code, lib in passe.annees %}<option value="{{ code }}" {% if code == periode %}selected{% endif %}>{{ lib }}</option>{% endfor %}
+    </optgroup>{% endif %}
+    {% if periode == 'perso' %}<option selected>{{ periode_libelle }}</option>{% endif %}
+  </select>
+</form>

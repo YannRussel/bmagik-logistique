@@ -1,0 +1,55 @@
+{% extends "logistique/base.html" %}{% load relota %}
+{% block title %}Importer des produits{% endblock %}
+{% block icone %}file-spreadsheet{% endblock %}
+{% block h1 %}Importer des produits depuis Excel{% endblock %}
+{% block sous_titre %}Les magasiniers remplissent le modèle, vous l'importez ici{% endblock %}
+
+{% block content %}
+<div class="grille g-2" style="max-width:1100px">
+  <div class="carte">
+    <div class="carte-tete"><h2><i data-lucide="download"></i> 1. Télécharger le modèle</h2></div>
+    <p class="muted" style="margin-top:0">Un fichier Excel vide avec une liste déroulante pour la catégorie et un onglet « Mode d'emploi ».
+      Remplissez à partir de la ligne 3 (la ligne 2 est un exemple, ignorée à l'import).</p>
+    <a class="btn btn-primaire" href="{% url 'modele_excel' %}"><i data-lucide="file-down"></i> Télécharger le modèle Excel</a>
+    <table style="margin-top:16px;font-size:13px">
+      <tr><th>Colonne</th><th>Obligatoire</th></tr>
+      <tr><td>Référence</td><td class="muted">non (auto REL-…)</td></tr>
+      <tr><td>Article</td><td class="fort">oui</td></tr>
+      <tr><td>Catégorie</td><td class="fort">oui</td></tr>
+      <tr><td>Unité</td><td class="fort">oui</td></tr>
+      <tr><td>Prix unitaire (FCFA)</td><td class="fort">oui</td></tr>
+      <tr><td>Stock actuel au magasin</td><td class="muted">non (0)</td></tr>
+      <tr><td>Seuil au magasin</td><td class="muted">non (10)</td></tr>
+    </table>
+  </div>
+
+  <div class="carte">
+    <div class="carte-tete"><h2><i data-lucide="upload"></i> 2. Importer le fichier rempli</h2></div>
+    <form method="post" enctype="multipart/form-data">{% csrf_token %}
+      <div class="champ"><label for="fichier">Fichier Excel (.xlsx)</label>
+        <input type="file" name="fichier" id="fichier" accept=".xlsx" required
+               style="padding:10px;border:1px dashed var(--bord);border-radius:10px;width:100%"></div>
+      <button class="btn btn-primaire" type="submit"><i data-lucide="upload"></i> Importer</button>
+    </form>
+    <p class="muted" style="font-size:12.5px">Un produit qui existe déjà (même référence ou même nom) est mis à jour :
+      prix, unité, seuil, et son stock est remplacé par la quantité du fichier. S'il y a une erreur, rien n'est importé.</p>
+
+    {% if erreurs %}
+    <div class="msg msg-error" style="display:block;margin-top:14px">
+      <strong>Rien n'a été importé. Corrigez ces lignes puis réimportez :</strong>
+      <ul style="margin:8px 0 0;padding-left:18px">{% for e in erreurs|slice:":50" %}<li>{{ e }}</li>{% endfor %}</ul>
+      {% if erreurs|length > 50 %}<p style="margin:6px 0 0">… et {{ erreurs|length|add:"-50" }} autre(s).</p>{% endif %}
+    </div>
+    {% endif %}
+
+    {% if resultat %}
+    <div class="table-wrap" style="margin-top:14px"><table>
+      <tr><th>Réf.</th><th>Article</th><th class="num">Stock</th>{% if est_super_admin %}<th class="num">Prix</th>{% endif %}<th></th></tr>
+      {% for p in resultat.crees %}<tr><td class="muted">{{ p.reference }}</td><td class="fort">{{ p.nom }}</td><td class="num">{{ p.stock }}</td>{% if est_super_admin %}<td class="num">{{ p.prix_unitaire|espace }}</td>{% endif %}<td><span class="badge b-ok">Créé</span></td></tr>{% endfor %}
+      {% for p in resultat.maj %}<tr><td class="muted">{{ p.reference }}</td><td class="fort">{{ p.nom }}</td><td class="num">{{ p.stock }}</td>{% if est_super_admin %}<td class="num">{{ p.prix_unitaire|espace }}</td>{% endif %}<td><span class="badge b-en_transit">Mis à jour</span></td></tr>{% endfor %}
+    </table></div>
+    <a class="btn" style="margin-top:12px" href="{% url 'produit_list' %}">Voir les stocks →</a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "logistique/base.html" %}
+{% block title %}Signaler un manque{% endblock %}
+{% block icone %}megaphone{% endblock %}
+{% block h1 %}Signaler un manque{% endblock %}
+{% block sous_titre %}Le magasin reçoit tout de suite un email{% endblock %}
+{% block content %}
+<div class="carte" style="max-width:560px">
+  <form method="post">{% csrf_token %}
+    {% include "logistique/_champs.html" %}
+    <button class="btn btn-primaire btn-grand" type="submit"><i data-lucide="send"></i> Envoyer le signalement</button>
+  </form>
+</div>
+{% endblock %}

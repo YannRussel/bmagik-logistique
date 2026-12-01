@@ -1,0 +1,26 @@
+{% extends "logistique/pdf/base_pdf.html" %}{% load relota %}
+{% block titre %}Bon d'entrée {{ bon.numero }}{% endblock %}
+{% block h1 %}Bon d'entrée{% endblock %}
+{% block entete_doc %}<div class="num">{{ bon.numero }}</div><div class="sous">Réception au magasin central</div>{% endblock %}
+{% block contenu %}
+<div class="infos">
+  <div class="bloc"><div class="l">Fournisseur</div><div class="v">{{ bon.fournisseur.nom|default:"—" }}</div>
+    <div class="muted">{{ bon.fournisseur.telephone }}{% if bon.fournisseur.niu %} · {{ bon.fournisseur.niu }}{% endif %}</div></div>
+  <div class="bloc"><div class="l">Facture / BL</div><div class="v">{{ bon.reference_fournisseur|default:"—" }}</div></div>
+  <div class="bloc"><div class="l">Reçu le</div><div class="v">{{ bon.date|date:"d/m/Y" }}</div><div class="muted">par {{ bon.cree_par|nom }}</div></div>
+</div>
+<table>
+  <thead><tr><th>Réf.</th><th>Produit</th><th>Unité</th><th>Conditionnement</th><th class="num">Quantité</th>{% if avec_prix %}<th class="num">Prix unit.</th><th class="num">Montant</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for l in lignes %}
+  <tr><td class="muted">{{ l.produit.reference }}</td><td class="fort">{{ l.produit.nom }}{% if l.nouveau_produit %} <span class="badge b-ok">nouveau</span>{% endif %}</td><td>{{ l.produit.unite }}</td>
+    <td>{% if l.par_lot %}{{ l.nb_lots }} {{ l.lot_nom }} × {{ l.taille_lot }}{% if avec_prix and l.prix_lot %} à {{ l.prix_lot|espace }} F{% endif %}{% else %}<span class="muted">à l'unité</span>{% endif %}</td>
+    <td class="num fort">{{ l.quantite|espace }}</td>
+    {% if avec_prix %}<td class="num">{{ l.prix_achat|espace|default:"—" }}</td><td class="num">{{ l.montant|espace }}</td>{% endif %}</tr>
+  {% endfor %}
+  <tr class="total"><td></td><td>Total</td><td></td><td></td><td class="num">{{ bon.nb_articles|espace }}</td>{% if avec_prix %}<td></td><td class="num">{{ bon.montant|fcfa }}</td>{% endif %}</tr>
+  </tbody>
+</table>
+{% if bon.note %}<div class="note"><strong>Note :</strong> {{ bon.note }}</div>{% endif %}
+<div class="signatures"><div class="sig"><strong>Livré par (fournisseur)</strong>Nom et signature</div><div class="sig"><strong>Reçu par (magasin)</strong>{{ bon.cree_par|nom:"" }}</div></div>
+{% endblock %}

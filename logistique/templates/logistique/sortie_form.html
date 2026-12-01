@@ -1,0 +1,102 @@
+{% extends "logistique/base.html" %}{% load relota %}
+{% block title %}Nouvelle sortie{% endblock %}
+{% block icone %}truck{% endblock %}
+{% block h1 %}Nouvelle sortie vers un site{% endblock %}
+{% block sous_titre %}Le stock central baisse tout de suite ; le contrôleur du site devra confirmer ce qu'il reçoit{% endblock %}
+
+{% block content %}
+<form method="post" id="form-sortie">{% csrf_token %}
+{% for sig in signalements %}<input type="hidden" name="signalement" value="{{ sig.pk }}">{% endfor %}
+{% if demande %}<input type="hidden" name="demande" value="{{ demande.pk }}">
+<div class="msg msg-info"><i data-lucide="clipboard-list"></i><span>Préparation de la demande <strong>{{ demande.numero }}</strong>
+  ({{ demande.get_type_display|lower }} de {{ demande.mois|date:"F Y" }}) — {{ demande.site.nom }}.
+  Les quantités demandées sont pré-remplies : ajustez selon le stock disponible.{% if demande.message %} « {{ demande.message }} »{% endif %}</span></div>
+{% endif %}
+{% if signalements %}
+<div class="msg msg-info"><i data-lucide="bell-ring"></i><span>Réapprovisionnement suite à
+  {% for sig in signalements %}{{ sig.get_type_display|lower }} ({{ sig.site.nom }}{% if sig.produit %}, {{ sig.produit.nom }}{% endif %}){% if not forloop.last %}, {% endif %}{% endfor %}.
+  Le signalement sera marqué comme traité.{% for sig in signalements %}{% if sig.message %} « {{ sig.message }} »{% endif %}{% endfor %}</span></div>
+{% endif %}
+<div class="grille g-main">
+  <div class="carte">
+    <div class="champ"><label for="site">Site de destination</label>
+      <select name="site" id="site" required>
+        <option value="">— Choisir un site —</option>
+        {% for s in sites %}<option value="{{ s.pk }}" {% if site_choisi == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.nom }}{% if s.controleur %} — contrôleur : {{ s.controleur|nom }}{% else %} — ⚠ sans contrôleur{% endif %}</option>{% endfor %}
+      </select></div>
+
+    <label style="font-weight:600;font-size:13px">Produits à envoyer</label>
+    <div class="table-wrap" style="margin-top:6px"><table id="lignes">
+      <tr><th style="width:55%">Produit</th><th class="num">Dispo</th><th class="num" style="width:120px">Quantité</th>{% if est_super_admin %}<th class="num">Valeur</th>{% endif %}<th></th></tr>
+    </table></div>
+    <button type="button" class="btn" id="ajouter" style="margin-top:10px"><i data-lucide="plus"></i> Ajouter un produit</button>
+
+    <div class="champ" style="margin-top:16px"><label for="mois">Mois d'approvisionnement</label>
+      <select name="mois" id="mois" style="max-width:260px">
+        {% for val, d, choisi in mois_proposes %}<option value="{{ val }}" {% if choisi %}selected{% endif %}>{{ d|date:"F Y"|capfirst }}</option>{% endfor %}
+      </select>
+      <div class="aide">Toutes les livraisons d'un même mois sont regroupées dans le fichier Excel du mois.</div></div>
+    <div class="champ"><label for="note">Note (chauffeur, remarque…)</label>
+      <textarea name="note" id="note" rows="2"></textarea></div>
+  </div>
+
+  <div>
+    <div class="carte">
+      <div class="carte-tete"><h2><i data-lucide="receipt"></i> Récapitulatif</h2></div>
+      <p style="margin:0 0 6px">Articles : <strong id="total-qte">0</strong></p>
+      {% if est_super_admin %}<p style="margin:0 0 16px">Valeur : <strong id="total-val">0 FCFA</strong></p>{% endif %}
+      <button class="btn btn-primaire btn-grand" type="submit"><i data-lucide="send"></i> Valider la sortie</button>
+      <p class="muted" style="font-size:12.5px">Le contrôleur verra cette livraison dans « Mes réceptions » et cochera ce qu'il a réellement reçu.</p>
+    </div>
+  </div>
+</div>
+</form>
+
+<template id="tpl-ligne">
+  <tr>
+    <td><select name="produit" required>
+      <option value="">— Produit —</option>
+      {% for p in produits %}<option value="{{ p.pk }}" data-stock="{{ p.stock }}" data-prix="{{ p.prix_unitaire }}">{{ p.reference }} — {{ p.nom }}</option>{% endfor %}
+    </select></td>
+    <td class="num dispo muted">—</td>
+    <td><input type="number" name="quantite" min="1" required></td>
+    {% if est_super_admin %}<td class="num val">—</td>{% endif %}
+    <td class="num"><button type="button" class="btn btn-petit btn-danger suppr" title="Retirer">✕</button></td>
+  </tr>
+</template>
+{{ prerempli|json_script:"d-pre" }}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const table = document.getElementById('lignes'), tpl = document.getElementById('tpl-ligne');
+  const fmt = n => new Intl.NumberFormat('fr-FR').format(n);
+  function recalc() {
+    let q = 0, v = 0;
+    table.querySelectorAll('tr').forEach(tr => {
+      const sel = tr.querySelector('select'), inp = tr.querySelector('input');
+      if (!sel) return;
+      const opt = sel.selectedOptions[0], stock = +(opt?.dataset.stock || 0), prix = +(opt?.dataset.prix || 0), n = +inp.value || 0;
+      tr.querySelector('.dispo').textContent = sel.value ? fmt(stock) : '—';
+      inp.max = stock || '';
+      inp.style.borderColor = n > stock ? 'var(--rouge)' : '';
+      const cv = tr.querySelector('.val'); if (cv) cv.textContent = n ? fmt(n * prix) : '—';
+      q += n; v += n * prix;
+    });
+    document.getElementById('total-qte').textContent = fmt(q);
+    const tv = document.getElementById('total-val'); if (tv) tv.textContent = fmt(v) + ' FCFA';
+  }
+  function ajouter(prod, qte) {
+    table.appendChild(tpl.content.cloneNode(true));
+    const tr = table.lastElementChild;
+    tr.querySelector('.suppr').onclick = () => { tr.remove(); recalc(); };
+    tr.addEventListener('input', recalc); tr.addEventListener('change', recalc);
+    if (prod) tr.querySelector('select').value = prod;
+    if (qte) tr.querySelector('input').value = qte;
+  }
+  document.getElementById('ajouter').onclick = () => ajouter();
+  const pre = data('d-pre');
+  if (pre && pre.length) pre.forEach(l => ajouter(String(l.produit), l.quantite)); else ajouter();
+  recalc();
+</script>
+{% endblock %}

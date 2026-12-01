@@ -1,0 +1,62 @@
+{% extends "logistique/base.html" %}{% load relota %}
+{% block title %}Approvisionnements du mois{% endblock %}
+{% block icone %}calendar-range{% endblock %}
+{% block h1 %}Approvisionnements de {{ libelle }}{% endblock %}
+{% block sous_titre %}Tout ce qui a été livré à chaque site ce mois-là, même en plusieurs fois{% endblock %}
+
+{% block content %}
+<div class="barre-actions">
+  <form method="get" class="filtres">
+    <select name="mois" onchange="this.form.submit()">
+      {% for val, lib, choisi in mois_dispo %}<option value="{{ val }}" {% if choisi %}selected{% endif %}>{{ lib|capfirst }}</option>{% endfor %}
+    </select>
+  </form>
+  <span class="espace"></span>
+  <a class="btn" href="{% url 'appro_mois_pdf' %}?mois={{ mois|date:'Y-m-d' }}" target="_blank"><i data-lucide="file-text"></i> PDF du mois</a>
+  <a class="btn" href="{% url 'sites_rapport' 'pdf' %}?mois={{ mois|date:'Y-m-d' }}" target="_blank" title="Une page par site"><i data-lucide="files"></i> PDF par site</a>
+  <a class="btn" href="{% url 'sites_rapport' 'xlsx' %}?mois={{ mois|date:'Y-m-d' }}" title="Un onglet par site"><i data-lucide="file-spreadsheet"></i> Excel par site</a>
+  <a class="btn btn-primaire" href="{% url 'appro_mois_excel' %}?mois={{ mois|date:'Y-m-d' }}"><i data-lucide="file-spreadsheet"></i> Générer le fichier Excel du mois</a>
+</div>
+
+<div class="grille g-4">
+  <div class="carte kpi"><div class="ic vert"><i data-lucide="list-checks"></i></div>
+    <div><div class="lbl">Liste de base</div><div class="val">{{ totaux.base|espace }}</div><div class="det">articles prévus par mois</div></div></div>
+  <div class="carte kpi"><div class="ic orange"><i data-lucide="clipboard-list"></i></div>
+    <div><div class="lbl">Demandé</div><div class="val">{{ totaux.demande|espace }}</div><div class="det">{{ nb_demandes }} demande{{ nb_demandes|pluralize }}</div></div></div>
+  <div class="carte kpi"><div class="ic bleu"><i data-lucide="truck"></i></div>
+    <div><div class="lbl">Envoyé</div><div class="val">{{ totaux.envoye|espace }}</div><div class="det">{{ totaux.nb_livraisons }} livraison{{ totaux.nb_livraisons|pluralize }}</div></div></div>
+  <div class="carte kpi"><div class="ic vert"><i data-lucide="package-check"></i></div>
+    <div><div class="lbl">Reçu</div><div class="val">{{ totaux.recu|espace }}</div>
+      <div class="det">{% if est_super_admin %}{{ totaux.valeur|fcfa }}{% else %}confirmé par les contrôleurs{% endif %}</div></div></div>
+</div>
+
+<div class="carte" style="margin-bottom:16px">
+  <div class="carte-tete"><h2><i data-lucide="building-2"></i> Par site</h2></div>
+  <div class="table-wrap"><table>
+    <tr><th>Site</th><th class="num">Demandes</th><th class="num">Livraisons</th><th class="num">Liste de base</th><th class="num">Demandé</th>
+      <th class="num">Envoyé</th><th class="num">Reçu</th><th class="num">Reçu − base</th>{% if est_super_admin %}<th class="num">Valeur reçue</th>{% endif %}<th></th></tr>
+    {% for l in lignes %}
+    <tr>
+      <td class="fort">{% if peut_gerer %}<a href="{% url 'site_detail' l.site.pk %}">{{ l.site.nom }}</a>{% else %}{{ l.site.nom }}{% endif %}
+        <div class="muted" style="font-weight:400;font-size:12px">{{ l.site.controleur|nom:"Sans sous-contrôleur" }}</div></td>
+      <td class="num">{{ l.nb_demandes }}</td>
+      <td class="num">{{ l.nb_livraisons }}{% if l.nb_attente %} <span class="badge b-en_transit">{{ l.nb_attente }} en route</span>{% endif %}</td>
+      <td class="num">{{ l.base|default:"—" }}</td>
+      <td class="num">{{ l.demande }}</td>
+      <td class="num">{{ l.envoye }}</td>
+      <td class="num fort">{{ l.recu }}</td>
+      <td class="num {% if l.base and l.ecart_base < 0 %}orange-txt{% elif l.base and l.ecart_base > 0 %}vert-txt{% endif %}">{% if l.base %}{% if l.ecart_base > 0 %}+{% endif %}{{ l.ecart_base }}{% else %}—{% endif %}</td>
+      {% if est_super_admin %}<td class="num">{{ l.valeur|espace }}</td>{% endif %}
+      <td class="num"><a href="{% url 'site_rapport' l.site.pk 'pdf' %}?mois={{ mois|date:'Y-m-d' }}" target="_blank" title="PDF de ce site"><i data-lucide="file-text"></i></a>
+        <a href="{% url 'site_rapport' l.site.pk 'xlsx' %}?mois={{ mois|date:'Y-m-d' }}" title="Excel de ce site"><i data-lucide="file-spreadsheet"></i></a></td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  <p class="muted" style="font-size:12.5px;margin-bottom:0">« Reçu − base » en orange : le site a reçu moins que sa liste de base ce mois-ci ; en vert : plus (compléments).</p>
+</div>
+
+<div class="carte">
+  <div class="carte-tete"><h2><i data-lucide="truck"></i> Toutes les livraisons du mois</h2></div>
+  {% include "logistique/_table_sorties.html" %}
+</div>
+{% endblock %}

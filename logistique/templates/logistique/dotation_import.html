@@ -1,0 +1,39 @@
+{% extends "logistique/base.html" %}
+{% block title %}Liste de base des sites{% endblock %}
+{% block icone %}list-checks{% endblock %}
+{% block h1 %}Liste de base des sites{% endblock %}
+{% block sous_titre %}Ce qu'on livre normalement à chaque site, chaque mois{% endblock %}
+
+{% block content %}
+<div class="grille g-2" style="max-width:1100px">
+  <div class="carte">
+    <div class="carte-tete"><h2><i data-lucide="download"></i> 1. Télécharger le fichier</h2></div>
+    <p class="muted" style="margin-top:0">Le fichier contient déjà les listes de base actuelles de tous les sites, avec des listes
+      déroulantes pour les sites et les produits. Une ligne = un produit pour un site.</p>
+    <a class="btn btn-primaire" href="{% url 'modele_dotations' %}"><i data-lucide="file-down"></i> Télécharger la liste de base (Excel)</a>
+    <p class="muted" style="font-size:12.5px;margin-bottom:0">On peut aussi modifier la liste d'un site directement dans sa fiche (Sites → le site).</p>
+  </div>
+  <div class="carte">
+    <div class="carte-tete"><h2><i data-lucide="upload"></i> 2. Importer le fichier modifié</h2></div>
+    <form method="post" enctype="multipart/form-data">{% csrf_token %}
+      <div class="champ"><label for="fichier">Fichier Excel (.xlsx)</label>
+        <input type="file" name="fichier" id="fichier" accept=".xlsx" required
+               style="padding:10px;border:1px dashed var(--bord);border-radius:10px;width:100%"></div>
+      <button class="btn btn-primaire" type="submit"><i data-lucide="upload"></i> Importer</button>
+    </form>
+    <p class="muted" style="font-size:12.5px">Pour chaque site présent dans le fichier, sa liste de base est <strong>remplacée</strong>
+      par celle du fichier. Les autres sites ne changent pas. S'il y a une erreur, rien n'est importé.</p>
+    {% if erreurs %}
+    <div class="msg msg-error" style="display:block">
+      <strong>Rien n'a été importé. Corrigez ces lignes puis réimportez :</strong>
+      <ul style="margin:8px 0 0;padding-left:18px">{% for e in erreurs|slice:":50" %}<li>{{ e }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+    {% if resultat %}
+    <table style="margin-top:10px">
+      {% for site, nb in resultat %}<tr><td class="fort"><a href="{% url 'site_detail' site.pk %}">{{ site.nom }}</a></td><td class="num">{{ nb }} produit{{ nb|pluralize }}</td></tr>{% endfor %}
+    </table>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

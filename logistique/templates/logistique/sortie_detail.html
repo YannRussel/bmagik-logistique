@@ -1,0 +1,123 @@
+{% extends "logistique/base.html" %}{% load relota %}
+{% block title %}{{ site.nom }}{% endblock %}
+{% block icone %}building{% endblock %}
+{% block h1 %}{{ site.nom }}{% endblock %}
+{% block sous_titre %}{{ site.get_type_site_display }}{% if site.zone %} · {{ site.zone }}{% endif %} · Contrôleur : {{ site.controleur|nom:"aucun" }}{% endblock %}
+{% block topbar_extra %}{% include "logistique/_periode.html" %}{% endblock %}
+
+{% block content %}
+<div class="barre-actions">
+  <a class="btn btn-primaire" href="{% url 'sortie_create' %}?site={{ site.pk }}"><i data-lucide="truck"></i> Envoyer des produits</a>
+  <a class="btn" href="{% url 'site_update' site.pk %}"><i data-lucide="pencil"></i> Modifier le site</a>
+  <a class="btn" href="{% url 'site_rapport' site.pk 'pdf' %}?{{ request.GET.urlencode }}" target="_blank"><i data-lucide="file-text"></i> Rapport du site (PDF)</a>
+  <a class="btn" href="{% url 'site_rapport' site.pk 'xlsx' %}?{{ request.GET.urlencode }}"><i data-lucide="file-spreadsheet"></i> Excel</a>
+  <a class="btn" href="{% url 'site_list' %}">← Tous les sites</a>
+</div>
+
+<div class="grille g-4">
+  <div class="carte kpi"><div class="ic {% if nb_alertes %}rouge{% else %}vert{% endif %}"><i data-lucide="gauge"></i></div>
+    <div><div class="lbl">Produits sous le seuil</div><div class="val">{{ nb_alertes }}</div><div class="det">sur ce site</div></div></div>
+  {% if est_super_admin %}
+  <div class="carte kpi"><div class="ic vert"><i data-lucide="clipboard-list"></i></div>
+    <div><div class="lbl">Coût de la dotation</div><div class="val"><span id="kpi-dot">{{ cout_dotation|espace }}</span> <small>FCFA</small></div><div class="det">par mois · {{ nb_dotation }} produit{{ nb_dotation|pluralize }}</div></div></div>
+  <div class="carte kpi"><div class="ic orange"><i data-lucide="wallet"></i></div>
+    <div><div class="lbl">Coût (reçu)</div><div class="val">{{ valeur_recue|espace }} <small>FCFA</small></div><div class="det">{{ periode_libelle|lower }}</div></div></div>
+  <div class="carte kpi"><div class="ic bleu"><i data-lucide="pencil-line"></i></div>
+    <div><div class="lbl">Valeur utilisée</div><div class="val">{{ valeur_utilisee|espace }} <small>FCFA</small></div><div class="det">noté par le contrôleur</div></div></div>
+  <div class="carte kpi"><div class="ic rouge"><i data-lucide="circle-alert"></i></div>
+    <div><div class="lbl">Perdu en route</div><div class="val">{{ valeur_ecart|espace }} <small>FCFA</small></div><div class="det">envoyé non reçu</div></div></div>
+  {% else %}
+  <div class="carte kpi"><div class="ic bleu"><i data-lucide="truck"></i></div>
+    <div><div class="lbl">Livraisons</div><div class="val">{{ sorties|length }}</div><div class="det">dernières sorties</div></div></div>
+  <div class="carte kpi"><div class="ic orange"><i data-lucide="bell-ring"></i></div>
+    <div><div class="lbl">Signalements</div><div class="val">{{ signalements|length }}</div><div class="det">récents</div></div></div>
+  {% endif %}
+</div>
+
+<div class="carte" style="margin-bottom:16px">
+  <div class="carte-tete"><h2><i data-lucide="package"></i> Liste de base, stock et seuils</h2>
+    <span class="droite muted" style="font-size:12.5px">{{ nb_dotation }} produit{{ nb_dotation|pluralize }} dans la liste de base{% if est_super_admin %} · <strong>{{ cout_dotation|espace }} FCFA / mois</strong>{% endif %} ·
+      <a href="{% url 'dotation_import' %}">importer depuis Excel</a></span></div>
+  <p class="muted" style="margin:-6px 0 12px;font-size:12.5px"><strong>Liste de base</strong> = ce qu'on livre normalement à ce site chaque mois.
+    Elle pré-remplit la demande mensuelle du contrôleur. Laisser vide pour retirer un produit. Seuil vide = seuil par défaut du produit.</p>
+  <form method="post" action="{% url 'seuils_site' site.pk %}">{% csrf_token %}
+  <div class="table-wrap"><table>
+    <tr><th>Produit</th><th class="num">Liste de base / mois</th>{% if est_super_admin %}<th class="num">Prix unitaire</th><th class="num">Budget à prévoir</th>{% endif %}<th class="num">Sur site</th><th class="num">Seuil site</th><th>Statut</th>
+      <th class="num">Reçu</th><th class="num">Utilisé</th><th class="num">Écart</th>{% if est_super_admin %}<th class="num">Coût reçu</th>{% endif %}</tr>
+    {% for ss in stock %}
+    <tr {% if not ss.pk %}class="muted"{% endif %}>
+      <td class="fort">{{ ss.produit.nom }}</td>
+      <td class="num"><input class="input-seuil" type="number" min="0" name="dot_{{ ss.produit_id }}" data-prix="{{ ss.produit.prix_unitaire }}" value="{{ ss.dotation|default_if_none:'' }}" placeholder="—" title="Quantité livrée chaque mois"{% if ss.dotation %} style="border-color:var(--brand-500);font-weight:700"{% endif %}></td>
+      {% if est_super_admin %}<td class="num muted">{{ ss.produit.prix_unitaire|espace }}</td><td class="num fort cout-dot">{% if ss.cout_dotation %}{{ ss.cout_dotation|espace }}{% else %}—{% endif %}</td>{% endif %}
+      <td class="num {% if ss.pk and ss.statut == 'critique' %}rouge-txt{% elif ss.pk and ss.statut == 'alerte' %}orange-txt{% endif %}">{{ ss.quantite }}</td>
+      <td class="num"><input class="input-seuil" type="number" min="0" name="seuil_{{ ss.produit_id }}" value="{{ ss.seuil|default_if_none:'' }}" placeholder="{{ ss.produit.seuil_site }}"></td>
+      <td>{% if ss.pk %}<span class="badge b-{{ ss.statut }}">{% if ss.statut == 'critique' %}Épuisé{% elif ss.statut == 'alerte' %}Sous le seuil{% else %}OK{% endif %}</span>{% else %}<span class="muted" style="font-size:12px">jamais livré</span>{% endif %}</td>
+      <td class="num">{{ ss.recu }}</td>
+      <td class="num">{{ ss.utilise }}</td>
+      <td class="num {% if ss.ecart %}rouge-txt{% endif %}">{{ ss.ecart }}</td>
+      {% if est_super_admin %}<td class="num">{{ ss.valeur_recue|espace }}</td>{% endif %}
+    </tr>
+    {% endfor %}
+    {% if est_super_admin %}<tr class="fort"><td>Budget mensuel à prévoir</td><td></td><td></td><td class="num" id="total-dot">{{ cout_dotation|espace }} FCFA</td><td colspan="7"></td></tr>{% endif %}
+  </table></div>
+  <div style="margin-top:12px"><button class="btn" type="submit"><i data-lucide="save"></i> Enregistrer la liste de base et les seuils</button></div>
+  </form>
+</div>
+
+<div class="grille g-2">
+  <div class="carte">
+    <div class="carte-tete"><h2><i data-lucide="bar-chart-2"></i> Consommation par produit</h2><span class="droite muted">{{ periode_libelle }}</span></div>
+    <div class="chart-box"><canvas id="c-conso"></canvas></div>
+  </div>
+  <div class="carte">
+    <div class="carte-tete"><h2><i data-lucide="pencil-line"></i> Utilisations notées</h2></div>
+    <ul class="timeline">
+      {% for u in utilisations %}<li><span class="pt" style="background:#2f6fdf"></span><div><strong>{{ u.produit.nom }}</strong><small>{{ u.date|date:"d/m H:i" }} — {{ u.controleur|nom:"—" }}{% if u.note %} — {{ u.note }}{% endif %}</small></div><span class="q rouge-txt">−{{ u.quantite }}</span></li>
+      {% empty %}<li class="muted">Aucune utilisation notée.</li>{% endfor %}
+    </ul>
+  </div>
+</div>
+
+<div class="grille">
+  <div class="carte">
+    <div class="carte-tete"><h2><i data-lucide="bell-ring"></i> Signalements</h2><a class="droite" href="{% url 'signalement_list' %}">Tous</a></div>
+    <div class="table-wrap"><table>
+      {% for s in signalements %}<tr><td><span class="badge b-{{ s.statut }}">{{ s.get_statut_display }}</span></td><td><strong>{{ s.produit.nom|default:s.get_type_display }}</strong><div class="muted" style="font-size:12px">{{ s.get_type_display }} · {{ s.cree_le|date:"d/m H:i" }}</div></td>
+        <td class="num">{% if s.est_ouvert %}<a class="btn btn-petit btn-primaire" href="{% url 'sortie_create' %}?signalement={{ s.pk }}">Réappro.</a>{% endif %}</td></tr>
+      {% empty %}<tr><td class="vide">Aucun signalement.</td></tr>{% endfor %}
+    </table></div>
+  </div>
+  <div class="carte">
+    <div class="carte-tete"><h2><i data-lucide="truck"></i> Livraisons vers ce site</h2></div>
+    {% include "logistique/_table_sorties.html" %}
+  </div>
+</div>
+{{ chart_conso|json_script:"d-conso" }}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Budget de la liste de base : se met à jour dès qu'on tape une quantité (avant même d'enregistrer)
+  (function () {
+    const fmt = n => Math.round(n).toLocaleString('fr-FR');
+    const champs = document.querySelectorAll('input[name^="dot_"]');
+    function recalculer() {
+      let total = 0, nb = 0;
+      champs.forEach(inp => {
+        const qte = parseInt(inp.value, 10) || 0;
+        const cout = qte * (parseInt(inp.dataset.prix, 10) || 0);
+        const cel = inp.closest('tr').querySelector('.cout-dot');
+        if (cel) cel.textContent = qte ? fmt(cout) : '—';
+        total += cout; if (qte) nb++;
+      });
+      const t = document.getElementById('total-dot'), k = document.getElementById('kpi-dot');
+      if (t) t.textContent = fmt(total) + ' FCFA';
+      if (k) k.textContent = fmt(total);
+    }
+    champs.forEach(inp => inp.addEventListener('input', recalculer));
+  })();
+  const c = data('d-conso');
+  APP.barres(document.getElementById('c-conso'), c.labels, [{ data: c.values, backgroundColor: APP.vert, _brand: true }],
+             { titre: 'Quantité utilisée' });
+</script>
+{% endblock %}

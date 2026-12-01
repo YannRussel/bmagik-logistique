@@ -1,0 +1,141 @@
+{% extends "logistique/base.html" %}
+{% block title %}Alertes sur mon téléphone{% endblock %}
+{% block icone %}smartphone{% endblock %}
+{% block h1 %}Alertes sur mon téléphone{% endblock %}
+{% block sous_titre %}Recevez les alertes même quand l'application est fermée{% endblock %}
+
+{% block content %}
+<div class="grille g-main" style="max-width:1100px">
+  <div>
+    <div class="carte" style="margin-bottom:16px">
+      <div class="carte-tete"><h2><i data-lucide="bell-ring"></i> Cet appareil</h2></div>
+      <div id="etat" class="msg msg-info"><i data-lucide="loader"></i> Vérification…</div>
+
+      <div id="bloc-ios" class="msg msg-warning" style="display:none">
+        <div><strong>Sur iPhone / iPad :</strong> installez d'abord l'application.<br>
+          1. Ouvrez ce site dans <strong>Safari</strong>.<br>
+          2. Touchez le bouton <strong>Partager</strong> <i data-lucide="share"></i>, puis <strong>« Sur l'écran d'accueil »</strong>.<br>
+          3. Ouvrez Relota depuis l'icône, revenez sur cette page et activez les alertes.</div>
+      </div>
+
+      <div class="barre-actions" style="margin-top:12px">
+        <button class="btn btn-primaire" id="btn-activer" style="display:none"><i data-lucide="bell-plus"></i> Activer les alertes sur cet appareil</button>
+        <button class="btn" id="btn-installer" style="display:none"><i data-lucide="download"></i> Installer l'application</button>
+        <button class="btn" id="btn-test" style="display:none"><i data-lucide="send"></i> Envoyer une alerte de test</button>
+        <button class="btn btn-danger" id="btn-couper" style="display:none"><i data-lucide="bell-off"></i> Couper sur cet appareil</button>
+      </div>
+    </div>
+
+    <div class="carte">
+      <div class="carte-tete"><h2><i data-lucide="smartphone"></i> Mes appareils abonnés</h2></div>
+      <table>
+        {% for a in appareils %}
+        <tr>
+          <td><strong>{% if "iPhone" in a.appareil or "iPad" in a.appareil %}iPhone / iPad{% elif "Android" in a.appareil %}Android{% elif "Mac" in a.appareil %}Mac{% elif "Windows" in a.appareil %}Windows{% elif "Linux" in a.appareil %}Linux{% else %}Appareil{% endif %}</strong>
+            · {% if "Edg" in a.appareil %}Edge{% elif "Firefox" in a.appareil %}Firefox{% elif "Chrome" in a.appareil %}Chrome{% elif "Safari" in a.appareil %}Safari{% else %}navigateur{% endif %}
+            <div class="muted" style="font-size:12px">Activé le {{ a.cree_le|date:"d/m/Y" }}{% if a.dernier_envoi %} · dernière alerte {{ a.dernier_envoi|date:"d/m H:i" }}{% endif %}</div></td>
+          <td class="num"><form method="post" action="{% url 'push_desabonner' %}">{% csrf_token %}<input type="hidden" name="id" value="{{ a.pk }}">
+            <button class="btn btn-petit btn-danger" type="submit">Retirer</button></form></td>
+        </tr>
+        {% empty %}<tr><td class="vide">Aucun appareil pour l'instant.</td></tr>{% endfor %}
+      </table>
+    </div>
+  </div>
+
+  <div class="carte">
+    <div class="carte-tete"><h2><i data-lucide="list-checks"></i> Vous serez prévenu quand…</h2></div>
+    <ul class="timeline">
+      {% if peut_gerer %}
+      <li><span class="pt" style="background:var(--rouge)"></span><div><strong>Un contrôleur signale un manque</strong><small>avec le site, le produit et son message</small></div></li>
+      <li><span class="pt" style="background:var(--orange)"></span><div><strong>Le stock d'un site passe sous son seuil</strong><small>signalement automatique</small></div></li>
+      <li><span class="pt" style="background:var(--rouge)"></span><div><strong>Le stock du magasin devient bas ou critique</strong><small>après une sortie ou un inventaire</small></div></li>
+      <li><span class="pt" style="background:var(--orange)"></span><div><strong>Une réception est incomplète</strong><small>produits manquants à l'arrivée</small></div></li>
+      <li><span class="pt" style="background:var(--ok)"></span><div><strong>Une réception est confirmée</strong><small>le contrôleur a validé</small></div></li>
+      {% endif %}
+      {% if est_controleur %}
+      <li><span class="pt" style="background:var(--brand-500)"></span><div><strong>Une livraison part vers votre site</strong><small>pour la confirmer à l'arrivée</small></div></li>
+      <li><span class="pt" style="background:var(--orange)"></span><div><strong>Une livraison est annulée</strong></div></li>
+      {% endif %}
+    </ul>
+    <p class="muted" style="font-size:12.5px;margin-bottom:0">Activez les alertes sur chaque téléphone ou tablette que vous utilisez. Toucher une alerte ouvre directement la bonne page.</p>
+  </div>
+</div>
+{{ cle_publique|json_script:"cle-publique" }}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const CLE = data('cle-publique');
+  const csrf = '{{ csrf_token }}';
+  const $ = id => document.getElementById(id);
+  const etat = (texte, type = 'info') => { $('etat').className = 'msg msg-' + type; $('etat').innerHTML = texte; };
+  const montrer = (...ids) => ['btn-activer', 'btn-test', 'btn-couper'].forEach(i => $(i).style.display = ids.includes(i) ? '' : 'none');
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const installee = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+
+  function cleEnOctets(b64) {
+    const pad = '='.repeat((4 - b64.length % 4) % 4);
+    const brut = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from([...brut].map(c => c.charCodeAt(0)));
+  }
+  async function poster(url, corps) {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf, 'Accept': 'application/json' }, body: JSON.stringify(corps || {}) });
+    return r.json().catch(() => ({}));
+  }
+
+  async function verifier() {
+    if (!window.isSecureContext) {
+      etat("Les alertes ne marchent que sur l'adresse sécurisée (https://) de l'application en ligne.", 'error'); return;
+    }
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+      if (ios && !installee) { etat("Installez d'abord l'application sur l'écran d'accueil (voir ci-dessous).", 'warning'); $('bloc-ios').style.display = ''; }
+      else etat("Ce navigateur ne gère pas les alertes. Utilisez Chrome (Android) ou Safari (iPhone, appli installée).", 'error');
+      return;
+    }
+    if (Notification.permission === 'denied') {
+      etat("Les notifications sont bloquées pour ce site. Autorisez-les dans les réglages du navigateur (icône 🔒 à côté de l'adresse), puis rechargez.", 'error'); return;
+    }
+    const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+    await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (sub) {
+      await poster('{% url "push_abonner" %}', sub); // on resynchronise au cas où
+      etat('✅ Les alertes sont activées sur cet appareil.', 'success'); montrer('btn-test', 'btn-couper');
+    } else {
+      etat("Les alertes ne sont pas encore activées sur cet appareil.", 'info'); montrer('btn-activer');
+    }
+  }
+
+  $('btn-activer').onclick = async () => {
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') { etat("Vous n'avez pas autorisé les notifications.", 'error'); return; }
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: cleEnOctets(CLE) });
+      const r = await poster('{% url "push_abonner" %}', sub);
+      if (!r.ok) throw new Error(r.erreur || 'Erreur serveur');
+      location.reload();
+    } catch (e) { etat("Impossible d'activer les alertes : " + e.message, 'error'); }
+  };
+  $('btn-test').onclick = async () => {
+    const r = await poster('{% url "push_test" %}');
+    etat(r.ok ? "Alerte de test envoyée : elle devrait apparaître dans quelques secondes." : "Échec de l'envoi. Réessayez de couper puis réactiver.", r.ok ? 'success' : 'error');
+  };
+  $('btn-couper').onclick = async () => {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (sub) { await poster('{% url "push_desabonner" %}', { endpoint: sub.endpoint }); await sub.unsubscribe(); }
+    location.reload();
+  };
+
+  // Bouton « Installer l'application » (Android / ordinateur)
+  let invite;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); invite = e; $('btn-installer').style.display = ''; });
+  $('btn-installer').onclick = async () => { if (invite) { invite.prompt(); await invite.userChoice; $('btn-installer').style.display = 'none'; } };
+  if (ios && !installee) $('bloc-ios').style.display = '';
+
+  verifier().catch(e => etat('Erreur : ' + e.message, 'error'));
+})();
+</script>
+{% endblock %}

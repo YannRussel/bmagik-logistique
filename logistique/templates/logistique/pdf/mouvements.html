@@ -1,0 +1,39 @@
+{% extends "logistique/pdf/base_pdf.html" %}{% load relota %}
+{% block titre %}Mouvements de stock{% endblock %}
+{% block orientation %}landscape{% endblock %}
+{% block h1 %}Mouvements de stock{% endblock %}
+{% block entete_doc %}<div class="sous">{{ periode }}{% if filtre_type %} · {{ filtre_type }}{% endif %}{% if filtre_produit %} · {{ filtre_produit }}{% endif %}</div>{% endblock %}
+{% block contenu %}
+<style>
+  .mvt td, .mvt th { padding: 3px 5px; font-size: 7.8pt; }
+  .mvt td { white-space: nowrap; }
+  .mvt td.det { white-space: normal; }
+</style>
+<div class="resume">
+  <div class="k"><div class="l">Mouvements</div><div class="v">{{ mouvements|length }}</div></div>
+  <div class="k"><div class="l">Entrées (articles)</div><div class="v">+{{ total_entrees|espace }}</div></div>
+  <div class="k"><div class="l">Sorties (articles)</div><div class="v">−{{ total_sorties|espace }}</div></div>
+  <div class="k"><div class="l">Ajustements / retours</div><div class="v">{% if total_ajust > 0 %}+{% endif %}{{ total_ajust|espace }}</div></div>
+</div>
+<table class="mvt">
+  <thead><tr><th>Date</th><th>Réf.</th><th>Article</th><th>Type</th><th class="num">Ajouté (+)</th><th class="num">Retiré (−)</th><th class="num">Stock après</th><th>Pièce / détail</th><th>Par</th></tr></thead>
+  <tbody>
+  {% for m in mouvements %}
+  <tr><td>{{ m.date|date:"d/m/y H:i" }}</td><td class="muted">{{ m.produit.reference }}</td><td class="fort">{{ m.produit.nom }}</td>
+    <td>{{ m.get_type_display }}</td>
+    <td class="num plus">{% if m.quantite > 0 %}+{{ m.quantite|espace }}{% endif %}</td>
+    <td class="num moins">{% if m.quantite < 0 %}{{ m.quantite|espace }}{% endif %}</td>
+    <td class="num">{{ m.stock_apres|espace }}</td><td class="det">{{ m.note }}</td><td class="muted">{{ m.utilisateur|nom:"" }}</td></tr>
+  {% empty %}<tr><td colspan="9" class="muted" style="text-align:center;padding:20px">Aucun mouvement sur cette période.</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% if resume %}
+<h2>Résumé par article</h2>
+<table>
+  <thead><tr><th>Réf.</th><th>Article</th><th class="num">Entrées</th><th class="num">Sorties vers sites</th><th class="num">Ajustements</th><th class="num">Retours</th><th class="num">Variation</th><th class="num">Stock actuel</th></tr></thead>
+  <tbody>{% for r in resume %}<tr><td class="muted">{{ r.p.reference }}</td><td class="fort">{{ r.p.nom }} <span class="muted">({{ r.p.unite }})</span></td>
+    <td class="num">{{ r.entree|espace }}</td><td class="num">{{ r.sortie|espace }}</td><td class="num">{{ r.ajustement|espace }}</td><td class="num">{{ r.retour|espace }}</td>
+    <td class="num fort">{% if r.variation > 0 %}+{% endif %}{{ r.variation|espace }}</td><td class="num">{{ r.p.stock|espace }}</td></tr>{% endfor %}</tbody>
+</table>
+{% endif %}
+{% endblock %}

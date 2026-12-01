@@ -1,0 +1,36 @@
+{% extends "logistique/base.html" %}{% load relota %}
+{% block title %}Inventaire{% endblock %}
+{% block icone %}clipboard-check{% endblock %}
+{% block h1 %}Inventaire du magasin{% endblock %}
+{% block sous_titre %}Saisissez les quantités comptées pour tous les produits, puis enregistrez en une fois{% endblock %}
+{% block content %}
+<form method="post">{% csrf_token %}
+<div class="msg msg-info"><i data-lucide="info"></i><span>Laissez vide un produit que vous n'avez pas compté : il ne change pas.
+  Seuls les écarts sont enregistrés (en « Ajustement inventaire » dans les mouvements).</span></div>
+<div class="carte" style="margin-bottom:16px"><div class="table-wrap"><table id="table-inv">
+  <tr><th>Réf.</th><th>Produit</th><th>Catégorie</th><th class="num">Stock théorique</th><th class="num" style="width:130px">Stock compté</th><th class="num">Écart</th></tr>
+  {% for p in produits %}
+  <tr><td class="muted ref">{{ p.reference }}</td><td class="fort">{{ p.nom }} <span class="muted" style="font-weight:400">({{ p.unite }})</span></td>
+    <td class="muted">{{ categories|get_item:p.categorie }}</td>
+    <td class="num" data-theo="{{ p.stock }}">{{ p.stock|espace }}</td>
+    <td class="num"><input class="input-seuil" style="width:100px !important" type="number" min="0" inputmode="numeric" name="compte_{{ p.pk }}" placeholder="—"></td>
+    <td class="num ecart muted">—</td></tr>
+  {% endfor %}
+</table></div></div>
+<div class="carte" style="max-width:640px">
+  <div class="champ"><label for="note">Motif / note</label><input type="text" name="note" id="note" placeholder="Ex. : inventaire de fin de mois"></div>
+  <button class="btn btn-primaire btn-grand" type="submit" onclick="return confirm('Enregistrer l\'inventaire ? Les stocks comptés remplaceront les stocks théoriques.')"><i data-lucide="check-circle-2"></i> Enregistrer l'inventaire</button>
+</div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+  document.querySelectorAll('#table-inv input').forEach(inp => inp.addEventListener('input', () => {
+    const tr = inp.closest('tr'), theo = +tr.querySelector('[data-theo]').dataset.theo, c = tr.querySelector('.ecart');
+    if (inp.value === '') { c.textContent = '—'; c.className = 'num ecart muted'; return; }
+    const e = +inp.value - theo;
+    c.textContent = (e > 0 ? '+' : '') + e;
+    c.className = 'num ecart ' + (e < 0 ? 'rouge-txt' : e > 0 ? 'vert-txt' : 'muted');
+  }));
+</script>
+{% endblock %}

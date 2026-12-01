@@ -1,0 +1,164 @@
+{% extends "logistique/base.html" %}{% load relota %}
+{% block title %}Nouvelle entrée{% endblock %}
+{% block icone %}package-plus{% endblock %}
+{% block h1 %}Nouvelle entrée de stock{% endblock %}
+{% block sous_titre %}Livraison d'un fournisseur au magasin : tous les produits reçus en une seule fois{% endblock %}
+
+{% block content %}
+<form method="post" id="form-entree">{% csrf_token %}
+<div class="grille g-main">
+  <div>
+    <div class="carte" style="margin-bottom:16px">
+      <div class="carte-tete"><h2><i data-lucide="truck"></i> Fournisseur</h2>
+        <a class="droite" href="{% url 'fournisseur_list' %}">Gérer les fournisseurs</a></div>
+      <div class="grille g-2" style="margin-bottom:0">
+        <div class="champ"><label for="fournisseur">Fournisseur</label>
+          <select name="fournisseur" id="fournisseur">
+            <option value="">— Sans fournisseur —</option>
+            <option value="__nouveau__">➕ Nouveau fournisseur…</option>
+            {% for f in fournisseurs %}<option value="{{ f.pk }}" {% if fournisseur_choisi == f.pk|stringformat:"s" %}selected{% endif %}>{{ f.nom }}</option>{% endfor %}
+          </select></div>
+        <div class="champ"><label for="reference_fournisseur">N° facture / bon de livraison</label>
+          <input type="text" name="reference_fournisseur" id="reference_fournisseur" placeholder="Ex. : FAC-2026-118"></div>
+      </div>
+      <div class="grille g-2" id="bloc-nouveau-f" style="display:none;margin-bottom:0">
+        <div class="champ"><label for="f_nom">Nom du nouveau fournisseur</label><input type="text" name="f_nom" id="f_nom"></div>
+        <div class="champ"><label for="f_telephone">Téléphone</label><input type="tel" name="f_telephone" id="f_telephone"></div>
+      </div>
+      <div class="champ" style="max-width:240px;margin-bottom:0"><label for="date">Date de réception</label>
+        <input type="date" name="date" id="date" value="{{ aujourdhui }}"></div>
+    </div>
+
+    <div class="carte">
+      <div class="carte-tete"><h2><i data-lucide="package"></i> Produits reçus</h2>
+        <span class="droite muted" id="resume">0 produit</span></div>
+      <div id="lignes"></div>
+      <div class="barre-actions" style="margin:10px 0 0">
+        <button type="button" class="btn" id="ajouter"><i data-lucide="plus"></i> Ajouter une ligne</button>
+        <button type="button" class="btn" id="ajouter-nouveau"><i data-lucide="sparkles"></i> Ajouter un nouveau produit</button>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="carte">
+      <div class="carte-tete"><h2><i data-lucide="receipt"></i> Récapitulatif</h2></div>
+      <p style="margin:0 0 4px">Produits : <strong id="t-lignes">0</strong></p>
+      <p style="margin:0 0 4px">Articles : <strong id="t-qte">0</strong></p>
+      <p style="margin:0 0 4px">Nouveaux produits : <strong id="t-nouveaux">0</strong></p>
+      <p style="margin:0 0 12px">Montant : <strong id="t-montant">0 FCFA</strong></p>
+      <label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;margin-bottom:14px">
+        <input type="checkbox" name="maj_prix" value="1" style="margin-top:2px">
+        <span>Mettre à jour le prix des produits existants avec ce prix d'achat <span class="muted">(sert au coût des sites ; un nouveau produit prend toujours son prix d'achat)</span></span></label>
+      <div class="champ"><label for="note">Note</label><textarea name="note" id="note" rows="2" placeholder="Remarque sur la livraison…"></textarea></div>
+      <button class="btn btn-primaire btn-grand" type="submit"><i data-lucide="check-circle-2"></i> Enregistrer l'entrée</button>
+      <p class="muted" style="font-size:12.5px;margin-bottom:0">Le stock du magasin augmente tout de suite. Les nouveaux produits sont créés avec une référence automatique.</p>
+    </div>
+  </div>
+</div>
+</form>
+
+<template id="tpl-ligne">
+  <div class="ligne-entree">
+    <div class="le-haut">
+      <select name="produit" class="le-produit">
+        <option value="">— Choisir un produit —</option>
+        <option value="__nouveau__">➕ Nouveau produit…</option>
+        {% for p in produits %}<option value="{{ p.pk }}" data-unite="{{ p.unite }}" data-lot-nom="{{ p.lot_nom }}" data-lot-qte="{{ p.lot_qte|default_if_none:'' }}">{{ p.reference }} — {{ p.nom }}</option>{% endfor %}
+      </select>
+      <select name="mode" class="le-mode" title="Comment ce produit est acheté">
+        <option value="unite">À l'unité</option>
+        <option value="lot">Par lot (ballon, carton…)</option>
+      </select>
+      <button type="button" class="btn btn-petit btn-danger suppr" title="Retirer">✕</button>
+    </div>
+    <div class="nouveau-produit">
+      <input type="text" name="n_nom" placeholder="Nom du nouveau produit">
+      <select name="n_cat">{% for code, nom in categories %}<option value="{{ code }}">{{ nom }}</option>{% endfor %}</select>
+      <input type="text" name="n_unite" placeholder="Unité (rouleau, flacon…)">
+    </div>
+    <div class="le-unite">
+      <label>Quantité<input class="qte" type="number" inputmode="numeric" name="quantite" min="1" placeholder="0"></label>
+      <label>Prix / <span class="u">unité</span><input type="number" inputmode="numeric" name="prix" min="0" placeholder="FCFA"></label>
+    </div>
+    <div class="le-lot">
+      <label>Nombre de lots<input class="qte" type="number" inputmode="numeric" name="nb_lots" min="1" placeholder="0"></label>
+      <label>Conditionnement<input type="text" name="lot_nom" placeholder="ballon"></label>
+      <label>Nb de <span class="u">unités</span> / lot<input type="number" inputmode="numeric" name="taille_lot" min="1" placeholder="100"></label>
+      <label>Prix d'un lot<input type="number" inputmode="numeric" name="prix_lot" min="0" placeholder="FCFA"></label>
+    </div>
+    <div class="le-calcul muted"></div>
+  </div>
+</template>
+{{ prerempli|json_script:"d-pre" }}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const zone = document.getElementById('lignes'), tpl = document.getElementById('tpl-ligne');
+  const fmt = n => new Intl.NumberFormat('fr-FR').format(n);
+  const fsel = document.getElementById('fournisseur');
+  const majF = () => { const n = fsel.value === '__nouveau__'; document.getElementById('bloc-nouveau-f').style.display = n ? '' : 'none'; if (n) document.getElementById('f_nom').focus(); };
+  fsel.onchange = majF; majF();
+
+  const val = (x, n) => +(x.querySelector('[name=' + n + ']').value || 0);
+  function ligneInfos(x) {
+    const sel = x.querySelector('.le-produit'), lot = x.querySelector('.le-mode').value === 'lot';
+    const nouveau = sel.value === '__nouveau__';
+    const unite = nouveau ? (x.querySelector('[name=n_unite]').value || 'unité') : (sel.selectedOptions[0]?.dataset.unite || 'unité');
+    let qte, montant, pu;
+    if (lot) { const nb = val(x, 'nb_lots'), t = val(x, 'taille_lot'), pl = val(x, 'prix_lot'); qte = nb * t; montant = nb * pl; pu = t ? Math.round(pl / t) : 0; }
+    else { qte = val(x, 'quantite'); pu = val(x, 'prix'); montant = qte * pu; }
+    return { sel, lot, nouveau, unite, qte, montant, pu };
+  }
+  function recalc() {
+    let l = 0, q = 0, nv = 0, m = 0;
+    zone.querySelectorAll('.ligne-entree').forEach(x => {
+      const i = ligneInfos(x);
+      x.classList.toggle('est-nouveau', i.nouveau);
+      x.classList.toggle('par-lot', i.lot);
+      x.querySelectorAll('.u').forEach(u => u.textContent = i.unite);
+      x.querySelector('[name=n_nom]').required = i.nouveau && i.qte > 0;
+      const c = x.querySelector('.le-calcul');
+      if (i.lot && i.qte) c.innerHTML = '= <strong>' + fmt(i.qte) + ' ' + i.unite + '</strong> en stock' + (i.pu ? ' · <strong>' + fmt(i.pu) + ' F</strong> / ' + i.unite + ' · total ' + fmt(i.montant) + ' F' : '');
+      else if (!i.lot && i.qte && i.pu) c.innerHTML = 'Total : <strong>' + fmt(i.montant) + ' F</strong>';
+      else c.textContent = '';
+      if (i.nouveau && i.qte && !i.pu) c.innerHTML = '<span class="rouge-txt">Indiquez le prix du nouveau produit.</span>';
+      if (i.qte && i.sel.value) { l++; q += i.qte; m += i.montant; if (i.nouveau) nv++; }
+    });
+    document.getElementById('t-lignes').textContent = l;
+    document.getElementById('t-qte').textContent = fmt(q);
+    document.getElementById('t-nouveaux').textContent = nv;
+    document.getElementById('resume').textContent = l + ' produit' + (l > 1 ? 's' : '') + ' · ' + fmt(q) + ' article' + (q > 1 ? 's' : '');
+    document.getElementById('t-montant').textContent = fmt(m) + ' FCFA';
+  }
+  function ajouter(prod, qte, focus) {
+    zone.appendChild(tpl.content.cloneNode(true));
+    const x = zone.lastElementChild, sel = x.querySelector('.le-produit'), mode = x.querySelector('.le-mode');
+    if (prod) sel.value = String(prod);
+    if (qte) x.querySelector('[name=quantite]').value = qte;
+    x.querySelector('.suppr').onclick = () => { x.remove(); recalc(); };
+    x.addEventListener('input', recalc); x.addEventListener('change', recalc);
+    sel.addEventListener('change', () => {
+      const o = sel.selectedOptions[0];
+      if (sel.value === '__nouveau__') { x.querySelector('[name=n_nom]').focus(); return; }
+      // Produit déjà acheté par lot : on reprend son conditionnement
+      if (o && o.dataset.lotQte) {
+        mode.value = 'lot';
+        x.querySelector('[name=taille_lot]').value = o.dataset.lotQte;
+        x.querySelector('[name=lot_nom]').value = o.dataset.lotNom || 'lot';
+      }
+      recalc();
+    });
+    if (prod && prod !== '__nouveau__') sel.dispatchEvent(new Event('change'));
+    recalc();
+    if (focus) (prod === '__nouveau__' ? x.querySelector('[name=n_nom]') : sel).focus();
+  }
+  document.getElementById('ajouter').onclick = () => ajouter(null, null, true);
+  document.getElementById('ajouter-nouveau').onclick = () => ajouter('__nouveau__', null, true);
+  const pre = data('d-pre');
+  if (pre && pre.length) pre.forEach(l => ajouter(l.produit, l.quantite)); else { ajouter(); ajouter(); ajouter(); }
+})();
+</script>
+{% endblock %}

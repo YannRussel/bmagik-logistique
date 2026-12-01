@@ -1,0 +1,39 @@
+{% extends "logistique/base.html" %}{% load relota %}
+{% block title %}{{ bon.numero }}{% endblock %}
+{% block icone %}package-plus{% endblock %}
+{% block h1 %}Entrée {{ bon.numero }}{% endblock %}
+{% block sous_titre %}{{ bon.fournisseur.nom|default:"Sans fournisseur" }} · reçue le {{ bon.date|date:"d/m/Y" }}{% if bon.reference_fournisseur %} · facture/BL {{ bon.reference_fournisseur }}{% endif %}{% endblock %}
+{% block content %}
+<div class="barre-actions">
+  <a class="btn btn-primaire" href="{% url 'entree_create' %}{% if bon.fournisseur %}?fournisseur={{ bon.fournisseur.pk }}{% endif %}"><i data-lucide="plus"></i> Nouvelle entrée</a>
+  <a class="btn" href="{% url 'entree_pdf' bon.pk %}" target="_blank"><i data-lucide="printer"></i> Bon d'entrée (PDF)</a>
+  <a class="btn" href="{% url 'entree_list' %}">← Toutes les entrées</a>
+</div>
+<div class="grille g-main">
+  <div class="carte">
+    <div class="carte-tete"><h2><i data-lucide="package"></i> Produits reçus</h2></div>
+    <div class="table-wrap"><table>
+      <tr><th>Réf.</th><th>Produit</th><th class="num">Quantité</th>{% if peut_gerer %}<th class="num">Prix d'achat</th><th class="num">Montant</th>{% endif %}<th></th></tr>
+      {% for l in lignes %}
+      <tr><td class="muted ref">{{ l.produit.reference }}</td>
+        <td class="fort"><a href="{% url 'produit_detail' l.produit.pk %}">{{ l.produit.nom }}</a> <span class="muted" style="font-weight:400">({{ l.produit.unite }})</span></td>
+        <td class="num fort">{{ l.quantite|espace }}{% if l.par_lot %}<div class="muted" style="font-weight:400;font-size:12px">{{ l.nb_lots }} {{ l.lot_nom }} × {{ l.taille_lot }}</div>{% endif %}</td>
+        {% if peut_gerer %}<td class="num">{{ l.prix_achat|espace|default:"—" }}{% if l.par_lot and l.prix_lot %}<div class="muted" style="font-size:12px">{{ l.prix_lot|espace }} / {{ l.lot_nom }}</div>{% endif %}</td><td class="num">{{ l.montant|espace }}</td>{% endif %}
+        <td>{% if l.nouveau_produit %}<span class="badge b-en_transit">Nouveau produit</span>{% endif %}</td></tr>
+      {% endfor %}
+      {% if peut_gerer %}<tr style="background:var(--brand-50)"><td></td><td class="fort">Total</td><td class="num fort">{{ bon.nb_articles|espace }}</td><td></td><td class="num fort">{{ bon.montant|fcfa }}</td><td></td></tr>{% endif %}
+    </table></div>
+  </div>
+  <div class="carte">
+    <div class="carte-tete"><h2><i data-lucide="info"></i> Informations</h2></div>
+    <table>
+      <tr><td class="muted">Fournisseur</td><td class="fort">{% if bon.fournisseur %}<a href="{% url 'fournisseur_detail' bon.fournisseur.pk %}">{{ bon.fournisseur.nom }}</a>{% else %}—{% endif %}</td></tr>
+      {% if bon.fournisseur.telephone %}<tr><td class="muted">Téléphone</td><td>{{ bon.fournisseur.telephone }}</td></tr>{% endif %}
+      <tr><td class="muted">Facture / BL</td><td>{{ bon.reference_fournisseur|default:"—" }}</td></tr>
+      <tr><td class="muted">Reçue le</td><td>{{ bon.date|date:"d/m/Y" }}</td></tr>
+      <tr><td class="muted">Enregistrée par</td><td>{{ bon.cree_par|nom }}</td></tr>
+    </table>
+    {% if bon.note %}<p class="muted" style="margin-bottom:0">« {{ bon.note }} »</p>{% endif %}
+  </div>
+</div>
+{% endblock %}

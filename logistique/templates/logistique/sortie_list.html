@@ -1,0 +1,20 @@
+{% extends "logistique/base.html" %}
+{% block title %}Sorties vers sites{% endblock %}
+{% block icone %}truck{% endblock %}
+{% block h1 %}{% if est_controleur %}Historique de mes livraisons{% else %}Sorties vers les sites{% endif %}{% endblock %}
+{% block sous_titre %}Bons de sortie du dépôt et leur confirmation sur site{% endblock %}
+{% block content %}
+<div class="barre-actions">
+  <div class="onglets">
+    <a class="onglet {% if not statut %}actif{% endif %}" href="?site={{ site_id }}">Toutes</a>
+    {% for code, nom in statuts %}<a class="onglet {% if statut == code %}actif{% endif %}" href="?statut={{ code }}&site={{ site_id }}">{{ nom }}</a>{% endfor %}
+  </div>
+  <form method="get" class="filtres"><input type="hidden" name="statut" value="{{ statut }}">
+    <select name="site" onchange="this.form.submit()"><option value="">Tous les sites</option>
+      {% for s in sites %}<option value="{{ s.pk }}" {% if site_id == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.nom }}</option>{% endfor %}
+    </select></form>
+  <span class="espace"></span>
+  {% if peut_gerer %}<a class="btn btn-primaire" href="{% url 'sortie_create' %}"><i data-lucide="plus"></i> Nouvelle sortie</a>{% endif %}
+</div>
+<div class="carte">{% include "logistique/_table_sorties.html" %}</div>
+{% endblock %}

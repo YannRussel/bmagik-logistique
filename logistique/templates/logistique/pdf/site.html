@@ -1,0 +1,9 @@
+{% extends "logistique/pdf/base_pdf.html" %}
+{% block titre %}Rapport {{ d.site.nom }}{% endblock %}
+{% block orientation %}landscape{% endblock %}
+{% block h1 %}Rapport du site{% endblock %}
+{% block entete_doc %}<div class="num">{{ d.site.nom }}</div><div class="sous">{{ libelle }}</div>{% endblock %}
+{% block contenu %}
+{% include "logistique/pdf/_site_contenu.html" %}
+<div class="signatures"><div class="sig"><strong>Contrôleur du site</strong>{{ d.site.controleur.get_full_name|default:"Nom et signature" }}</div><div class="sig"><strong>Visa de la direction</strong>Nom, date et signature</div></div>
+{% endblock %}

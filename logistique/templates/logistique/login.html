@@ -1,0 +1,44 @@
+{% load static %}<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connexion — Relota Logistique</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'logistique/css/app.css' %}">
+  {% include "logistique/_head_app.html" %}
+  <script src="{% static 'logistique/vendor/lucide.min.js' %}"></script>
+</head>
+<body>
+<div class="login-page">
+  <button class="btn btn-theme login-theme" id="btn-theme" type="button" title="Thème"><i data-lucide="monitor"></i></button>
+  <div class="login-carte">
+    <div class="brand">
+      <div class="brand-logo"><i data-lucide="leaf"></i></div>
+      <div class="brand-nom">RELOTA LOGISTIQUE</div>
+      <div class="brand-sous">Établissement Raïna Elota</div>
+    </div>
+    {% if form.errors %}<div class="msg msg-error">Numéro de téléphone ou mot de passe incorrect.</div>{% endif %}
+    <form method="post">{% csrf_token %}
+      <div class="champ"><label for="id_username">Numéro de téléphone</label>
+        <div class="champ-tel"><span class="indicatif">+242</span>
+          <input type="tel" inputmode="tel" autocomplete="tel" name="username" id="id_username"
+                 placeholder="06 123 45 67" value="{{ form.username.value|default:'' }}" autofocus required></div></div>
+      <div class="champ"><label for="id_password">Mot de passe</label>
+        <input type="password" name="password" id="id_password" required></div>
+      <input type="hidden" name="next" value="{{ next }}">
+      <button class="btn btn-primaire btn-grand" type="submit">Se connecter</button>
+    </form>
+  </div>
+</div>
+<script>
+  lucide.createIcons();
+  (function () {
+    const b = document.getElementById('btn-theme');
+    const infos = { '': ['monitor', 'Thème : automatique'], dark: ['moon', 'Thème : sombre'], light: ['sun', 'Thème : clair'] };
+    function icone() { const [i, t] = infos[Theme.get()]; b.innerHTML = '<i data-lucide="' + i + '"></i>'; b.title = t; lucide.createIcons(); }
+    b.onclick = () => { Theme.suivant(); icone(); }; icone();
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+{% extends "logistique/base.html" %}{% load relota %}
+{% block title %}Signalements{% endblock %}
+{% block icone %}bell-ring{% endblock %}
+{% block h1 %}{% if est_controleur %}Mes signalements{% else %}Signalements des sites{% endif %}{% endblock %}
+{% block sous_titre %}Manques signalés par les contrôleurs et seuils atteints sur les sites{% endblock %}
+
+{% block content %}
+<div class="barre-actions">
+  <div class="onglets">
+    {% for code, nom in statuts %}<a class="onglet {% if statut == code %}actif{% endif %}" href="?statut={{ code }}">{{ nom }}</a>{% endfor %}
+    <a class="onglet {% if statut == 'tous' %}actif{% endif %}" href="?statut=tous">Tous</a>
+  </div>
+  <span class="espace"></span>
+  <a class="btn {% if est_controleur %}btn-primaire{% endif %}" href="{% url 'demande_create' %}?type=complementaire"><i data-lucide="clipboard-plus"></i> Demander des produits</a>
+</div>
+
+{% for s in signalements %}
+<div class="carte" style="margin-bottom:12px">
+  <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">
+    <div class="kpi"><div class="ic {% if s.est_ouvert %}rouge{% else %}vert{% endif %}" style="width:44px;height:44px">
+      <i data-lucide="{% if s.type == 'seuil' %}gauge{% elif s.type == 'reception' %}package-x{% else %}megaphone{% endif %}"></i></div></div>
+    <div style="flex:1;min-width:220px">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <strong style="font-size:15px">{{ s.site.nom }}{% if s.produit %} — {{ s.produit.nom }}{% endif %}</strong>
+        <span class="badge b-{{ s.statut }}">{{ s.get_statut_display }}</span>
+      </div>
+      <div class="muted">{{ s.get_type_display }} · {{ s.cree_le|date:"d/m/Y H:i" }}{% if s.cree_par %} · {{ s.cree_par|nom }}{% endif %}
+        {% if s.quantite_souhaitee %} · souhaité : <strong>{{ s.quantite_souhaitee }}</strong>{% endif %}</div>
+      {% if s.message %}<p style="margin:8px 0 0">{{ s.message }}</p>{% endif %}
+      {% if not s.est_ouvert %}
+        <p class="muted" style="margin:8px 0 0;font-size:13px">✓ Traité le {{ s.traite_le|date:"d/m/Y H:i" }} par {{ s.traite_par|nom:"—" }}
+          {% if s.reponse %} — {{ s.reponse }}{% endif %}
+          {% if s.sortie %} — <a href="{% url 'sortie_detail' s.sortie.pk %}">{{ s.sortie.numero }}</a>{% endif %}</p>
+      {% endif %}
+    </div>
+    {% if peut_gerer and s.est_ouvert %}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <a class="btn btn-primaire btn-petit" href="{% url 'sortie_create' %}?signalement={{ s.pk }}"><i data-lucide="truck"></i> Réapprovisionner</a>
+      <form method="post" action="{% url 'signalement_traiter' s.pk %}" style="display:flex;gap:6px">{% csrf_token %}
+        <input type="text" name="reponse" placeholder="Réponse (optionnel)" style="width:170px;padding:6px 10px">
+        <button class="btn btn-petit" type="submit">Marquer traité</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% empty %}
+<div class="carte vide"><i data-lucide="check-circle-2" style="width:32px;height:32px;color:var(--brand-500)"></i><br>Aucun signalement ici.</div>
+{% endfor %}
+{% endblock %}

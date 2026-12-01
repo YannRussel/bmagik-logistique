@@ -1,0 +1,28 @@
+{% extends "logistique/base.html" %}
+{% block title %}Fournisseurs{% endblock %}
+{% block icone %}building{% endblock %}
+{% block h1 %}Fournisseurs{% endblock %}
+{% block sous_titre %}Les informations de vos fournisseurs et leurs livraisons{% endblock %}
+{% block content %}
+<div class="barre-actions">
+  <form method="get" class="filtres"><input type="text" name="q" value="{{ q }}" placeholder="Rechercher un fournisseur…"></form>
+  <span class="espace"></span>
+  <a class="btn" href="{% url 'entree_list' %}"><i data-lucide="package-plus"></i> Entrées</a>
+  <a class="btn btn-primaire" href="{% url 'fournisseur_create' %}"><i data-lucide="plus"></i> Nouveau fournisseur</a>
+</div>
+<div class="carte"><div class="table-wrap"><table>
+  <tr><th>Fournisseur</th><th>Contact</th><th>Téléphone</th><th>Produits fournis</th><th class="num">Livraisons</th><th>Dernière</th><th></th></tr>
+  {% for f in fournisseurs %}
+  <tr {% if not f.actif %}style="opacity:.5"{% endif %}>
+    <td class="fort"><div class="cell-nom"><span class="vignette"><i data-lucide="building"></i></span><a href="{% url 'fournisseur_detail' f.pk %}">{{ f.nom }}</a></div></td>
+    <td>{{ f.contact|default:"—" }}</td>
+    <td>{% if f.telephone %}<a href="tel:{{ f.telephone }}">{{ f.telephone }}</a>{% else %}—{% endif %}</td>
+    <td class="muted">{{ f.produits_fournis|default:"—"|truncatechars:50 }}</td>
+    <td class="num">{{ f.nb_entrees }}</td>
+    <td>{{ f.derniere|date:"d/m/Y"|default:"—" }}</td>
+    <td class="num"><a href="{% url 'entree_create' %}?fournisseur={{ f.pk }}" title="Nouvelle entrée"><i data-lucide="package-plus"></i></a>
+      <a href="{% url 'fournisseur_update' f.pk %}" title="Modifier"><i data-lucide="pencil"></i></a></td>
+  </tr>
+  {% empty %}<tr><td colspan="7" class="vide">Aucun fournisseur. <a href="{% url 'fournisseur_create' %}">Ajouter le premier</a></td></tr>{% endfor %}
+</table></div></div>
+{% endblock %}

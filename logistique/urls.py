@@ -1,0 +1,75 @@
+from django.urls import path
+
+from . import views
+
+urlpatterns = [
+    path("", views.dashboard, name="dashboard"),
+    # Stocks (magasin)
+    path("stocks/", views.produit_list, name="produit_list"),
+    path("stocks/nouveau/", views.produit_form, name="produit_create"),
+    path("stocks/entree/", views.entree_create, name="entree_create"),
+    path("stocks/inventaire/", views.inventaire, name="inventaire"),
+    path("entrees/", views.entree_list, name="entree_list"),
+    path("entrees/<int:pk>/", views.entree_detail, name="entree_detail"),
+    path("entrees/<int:pk>/pdf/", views.entree_pdf, name="entree_pdf"),
+    path("fournisseurs/", views.fournisseur_list, name="fournisseur_list"),
+    path("fournisseurs/nouveau/", views.fournisseur_form, name="fournisseur_create"),
+    path("fournisseurs/<int:pk>/", views.fournisseur_detail, name="fournisseur_detail"),
+    path("fournisseurs/<int:pk>/modifier/", views.fournisseur_form, name="fournisseur_update"),
+    path("stocks/importer/", views.produit_import, name="produit_import"),
+    path("stocks/modele-excel/", views.modele_excel, name="modele_excel"),
+    path("stocks/<int:pk>/", views.produit_detail, name="produit_detail"),
+    path("stocks/<int:pk>/modifier/", views.produit_form, name="produit_update"),
+    path("stocks/<int:pk>/ajuster/", views.ajustement, name="ajustement"),
+    path("mouvements/", views.mouvement_list, name="mouvement_list"),
+    path("mouvements/export.<str:fmt>", views.mouvement_export, name="mouvement_export"),
+    path("stocks/etat.<str:fmt>", views.stock_export, name="stock_export"),
+    # Sites
+    path("sites/", views.site_list, name="site_list"),
+    path("sites/nouveau/", views.site_form, name="site_create"),
+    path("sites/<int:pk>/", views.site_detail, name="site_detail"),
+    path("sites/<int:pk>/modifier/", views.site_form, name="site_update"),
+    path("sites/<int:pk>/seuils/", views.seuils_site, name="seuils_site"),
+    path("sites/<int:pk>/rapport.<str:fmt>", views.site_rapport, name="site_rapport"),
+    path("sites/rapport.<str:fmt>", views.sites_rapport, name="sites_rapport"),
+    path("sites/liste-de-base/importer/", views.dotation_import, name="dotation_import"),
+    path("sites/liste-de-base/modele-excel/", views.modele_dotations, name="modele_dotations"),
+    path("budget-dotation/", views.budget_dotation, name="budget_dotation"),
+    # Sorties / réceptions
+    path("sorties/", views.sortie_list, name="sortie_list"),
+    path("sorties/nouvelle/", views.sortie_create, name="sortie_create"),
+    path("sorties/<int:pk>/", views.sortie_detail, name="sortie_detail"),
+    path("sorties/<int:pk>/pdf/", views.sortie_pdf, name="sortie_pdf"),
+    path("sorties/<int:pk>/reception/", views.reception, name="reception"),
+    path("sorties/<int:pk>/annuler/", views.sortie_annuler, name="sortie_annuler"),
+    path("receptions/", views.reception_list, name="reception_list"),
+    # Côté contrôleur
+    path("mon-stock/", views.mon_stock, name="mon_stock"),
+    path("utilisations/noter/", views.utilisation_create, name="utilisation_create"),
+    path("signalements/", views.signalement_list, name="signalement_list"),
+    path("signalements/nouveau/", views.signalement_create, name="signalement_create"),
+    path("signalements/<int:pk>/traiter/", views.signalement_traiter, name="signalement_traiter"),
+    # Demandes d'approvisionnement
+    path("demandes/", views.demande_list, name="demande_list"),
+    path("demandes/nouvelle/", views.demande_create, name="demande_create"),
+    path("demandes/<int:pk>/", views.demande_detail, name="demande_detail"),
+    path("demandes/<int:pk>/pdf/", views.demande_pdf, name="demande_pdf"),
+    path("demandes/<int:pk>/refuser/", views.demande_refuser, name="demande_refuser"),
+    path("approvisionnements/", views.appro_mois, name="appro_mois"),
+    path("approvisionnements/excel/", views.appro_mois_excel, name="appro_mois_excel"),
+    path("approvisionnements/pdf/", views.appro_mois_pdf, name="appro_mois_pdf"),
+    # Utilisateurs et rôles
+    path("utilisateurs/", views.user_list, name="user_list"),
+    path("utilisateurs/nouveau/", views.user_form, name="user_create"),
+    path("utilisateurs/<int:pk>/", views.user_form, name="user_update"),
+    # Appli installable + notifications
+    path("manifest.webmanifest", views.manifest, name="manifest"),
+    path("sw.js", views.service_worker, name="service_worker"),
+    path("notifications/", views.notifications_page, name="notifications"),
+    path("notifications/abonner/", views.push_abonner, name="push_abonner"),
+    path("notifications/desabonner/", views.push_desabonner, name="push_desabonner"),
+    path("notifications/test/", views.push_test, name="push_test"),
+    # Rapports
+    path("rapports/", views.rapport, name="rapport"),
+    path("rapports/export/", views.rapport_export, name="rapport_export"),
+]

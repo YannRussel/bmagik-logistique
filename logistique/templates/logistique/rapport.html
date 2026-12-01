@@ -1,0 +1,71 @@
+{% extends "logistique/base.html" %}{% load relota %}
+{% block title %}Coût par site{% endblock %}
+{% block icone %}wallet{% endblock %}
+{% block h1 %}Coût par site{% endblock %}
+{% block sous_titre %}Combien chaque site vous coûte en produits, et ce qui se perd en route — {{ periode_libelle }}{% endblock %}
+
+{% block content %}
+<div class="barre-actions">
+  {% include "logistique/_periode.html" %}
+  <form method="get" class="filtres">
+    <input type="date" name="du" value="{{ du }}"> <input type="date" name="au" value="{{ au }}">
+    <button class="btn btn-petit" type="submit">Appliquer</button>
+  </form>
+  <span class="espace"></span>
+  <a class="btn" href="{% url 'rapport_export' %}?{{ request.GET.urlencode }}"><i data-lucide="download"></i> Export CSV</a>
+  <a class="btn" href="{% url 'rapport_export' %}?detail=1&{{ request.GET.urlencode }}"><i data-lucide="file-spreadsheet"></i> Export détaillé</a>
+</div>
+
+<div class="grille g-4">
+  <div class="carte kpi"><div class="ic orange"><i data-lucide="wallet"></i></div>
+    <div><div class="lbl">Coût total des sites</div><div class="val">{{ total_recu|espace }} <small>FCFA</small></div><div class="det">produits reçus et confirmés</div></div></div>
+  <div class="carte kpi"><div class="ic rouge"><i data-lucide="circle-alert"></i></div>
+    <div><div class="lbl">Pertes en route</div><div class="val">{{ total_ecart|espace }} <small>FCFA</small></div><div class="det">envoyé mais non reçu</div></div></div>
+  <div class="carte kpi"><div class="ic bleu"><i data-lucide="truck"></i></div>
+    <div><div class="lbl">En route (non confirmé)</div><div class="val">{{ valeur_en_route|espace }} <small>FCFA</small></div><div class="det">{{ nb_en_route }} livraison{{ nb_en_route|pluralize }}</div></div></div>
+  <div class="carte kpi"><div class="ic vert"><i data-lucide="pencil-line"></i></div>
+    <div><div class="lbl">Valeur utilisée</div><div class="val">{{ total_utilise|espace }} <small>FCFA</small></div><div class="det">noté par les contrôleurs</div></div></div>
+</div>
+
+<div class="carte" style="margin-bottom:16px">
+  <div class="carte-tete"><h2><i data-lucide="bar-chart-3"></i> Coût et écart par site</h2></div>
+  <div class="chart-box"><canvas id="c-rapport"></canvas></div>
+</div>
+
+<div class="grille g-main">
+  <div class="carte">
+    <div class="carte-tete"><h2><i data-lucide="table"></i> Détail par site</h2></div>
+    <div class="table-wrap"><table>
+      <tr><th>Site</th><th class="num">Livraisons</th><th class="num">Articles reçus</th><th class="num">Valeur envoyée</th><th class="num">Coût (reçu)</th><th class="num">Écart</th><th class="num">Utilisé</th><th class="num">Part</th></tr>
+      {% for d in data %}
+      <tr><td class="fort"><a href="{% url 'site_detail' d.sortie__site %}?{{ request.GET.urlencode }}">{{ d.sortie__site__nom }}</a><div class="muted" style="font-weight:400;font-size:12px">{{ d.type }}</div></td>
+        <td class="num">{{ d.livraisons }}</td><td class="num">{{ d.qte|espace }}</td>
+        <td class="num">{{ d.valeur_envoyee|espace }}</td>
+        <td class="num fort">{{ d.valeur_recue|espace }}</td>
+        <td class="num {% if d.valeur_ecart %}rouge-txt{% endif %}">{{ d.valeur_ecart|espace }}</td>
+        <td class="num muted">{{ d.valeur_utilisee|espace }}</td>
+        <td class="num">{{ d.valeur_recue|pourcent:total_recu }}%</td></tr>
+      {% empty %}<tr><td colspan="8" class="vide">Aucune réception confirmée sur cette période.</td></tr>{% endfor %}
+      {% if data %}<tr style="background:var(--brand-50)"><td class="fort">Total</td><td></td><td></td><td></td><td class="num fort">{{ total_recu|fcfa }}</td><td class="num rouge-txt">{{ total_ecart|espace }}</td><td class="num">{{ total_utilise|espace }}</td><td class="num">100%</td></tr>{% endif %}
+    </table></div>
+  </div>
+  <div class="carte">
+    <div class="carte-tete"><h2><i data-lucide="package"></i> Produits qui coûtent le plus</h2></div>
+    <table>
+      {% for p in par_produit %}<tr><td>{{ p.produit__nom }}<div class="muted" style="font-size:12px">{{ p.qte|espace }} reçus</div></td><td class="num fort">{{ p.valeur|espace }} F</td></tr>
+      {% empty %}<tr><td class="vide">—</td></tr>{% endfor %}
+    </table>
+  </div>
+</div>
+{{ chart_sites|json_script:"d-rapport" }}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const r = data('d-rapport');
+  APP.barres(document.getElementById('c-rapport'), r.labels, [
+    { label: 'Coût (reçu)', data: r.recu, backgroundColor: APP.vert, _brand: true },
+    { label: 'Écart (perdu)', data: r.ecart, backgroundColor: APP.rouge },
+  ], { fcfa: true, empile: true });
+</script>
+{% endblock %}

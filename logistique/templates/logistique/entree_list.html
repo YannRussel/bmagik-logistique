@@ -1,0 +1,29 @@
+{% extends "logistique/base.html" %}{% load relota %}
+{% block title %}Entrées fournisseurs{% endblock %}
+{% block icone %}package-plus{% endblock %}
+{% block h1 %}Entrées fournisseurs{% endblock %}
+{% block sous_titre %}Toutes les livraisons reçues au magasin{% endblock %}
+{% block content %}
+<div class="barre-actions">
+  <form method="get" class="filtres"><select name="fournisseur" onchange="this.form.submit()">
+    <option value="">Tous les fournisseurs</option>
+    {% for f in fournisseurs %}<option value="{{ f.pk }}" {% if fournisseur_id == f.pk|stringformat:"s" %}selected{% endif %}>{{ f.nom }}</option>{% endfor %}
+  </select></form>
+  <span class="espace"></span>
+  <a class="btn" href="{% url 'fournisseur_list' %}"><i data-lucide="building"></i> Fournisseurs</a>
+  <a class="btn btn-primaire" href="{% url 'entree_create' %}"><i data-lucide="plus"></i> Nouvelle entrée</a>
+</div>
+<div class="carte"><div class="table-wrap"><table>
+  <tr><th>N° entrée</th><th>Date</th><th>Fournisseur</th><th>Facture / BL</th><th class="num">Produits</th><th class="num">Articles</th>
+    {% if peut_gerer %}<th class="num">Montant</th>{% endif %}<th>Par</th></tr>
+  {% for e in entrees %}
+  <tr><td class="fort"><a href="{% url 'entree_detail' e.pk %}">{{ e.numero }}</a></td>
+    <td>{{ e.date|date:"d/m/Y" }}</td>
+    <td>{% if e.fournisseur %}<a href="{% url 'fournisseur_detail' e.fournisseur.pk %}">{{ e.fournisseur.nom }}</a>{% else %}<span class="muted">—</span>{% endif %}</td>
+    <td class="muted">{{ e.reference_fournisseur|default:"—" }}</td>
+    <td class="num">{{ e.lignes.all|length }}</td><td class="num">{{ e.nb_articles|espace }}</td>
+    {% if peut_gerer %}<td class="num">{{ e.montant|espace }}</td>{% endif %}
+    <td class="muted">{{ e.cree_par|nom }}</td></tr>
+  {% empty %}<tr><td colspan="8" class="vide">Aucune entrée. <a href="{% url 'entree_create' %}">Enregistrer la première</a></td></tr>{% endfor %}
+</table></div></div>
+{% endblock %}

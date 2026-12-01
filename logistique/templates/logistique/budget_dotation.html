@@ -1,0 +1,88 @@
+{% extends "logistique/base.html" %}{% load relota %}
+{% block title %}Budget de dotation{% endblock %}
+{% block icone %}wallet{% endblock %}
+{% block h1 %}Budget de dotation{% endblock %}
+{% block sous_titre %}Prix à prévoir pour chaque site, d'après sa liste de base — {{ libelle }}{% endblock %}
+{% block topbar_extra %}
+<a class="btn" href="?mois={{ mois|date:'Y-m-d' }}&export=xlsx" title="Télécharger le budget en Excel"><i data-lucide="file-spreadsheet"></i> Excel</a>
+<form method="get" class="filtres">
+  <select name="mois" onchange="this.form.submit()">
+    {% for iso, lib, choisi in mois_dispo %}<option value="{{ iso }}" {% if choisi %}selected{% endif %}>{{ lib }}</option>{% endfor %}
+  </select>
+</form>
+{% endblock %}
+
+{% block content %}
+<div class="grille g-4">
+  <div class="carte kpi"><div class="ic vert"><i data-lucide="clipboard-list"></i></div>
+    <div><div class="lbl">Budget à prévoir</div><div class="val">{{ total_prevu|espace }} <small>FCFA</small></div><div class="det">{{ libelle }}, tous les sites</div></div></div>
+  <div class="carte kpi"><div class="ic bleu"><i data-lucide="truck"></i></div>
+    <div><div class="lbl">Déjà envoyé</div><div class="val">{{ total_envoye|espace }} <small>FCFA</small></div><div class="det">sorties rattachées à ce mois</div></div></div>
+  <div class="carte kpi"><div class="ic orange"><i data-lucide="hourglass"></i></div>
+    <div><div class="lbl">Reste à envoyer</div><div class="val">{{ total_reste|espace }} <small>FCFA</small></div><div class="det">prévu moins envoyé</div></div></div>
+  <div class="carte kpi"><div class="ic {% if nb_sites_sans_liste %}rouge{% else %}vert{% endif %}"><i data-lucide="building-2"></i></div>
+    <div><div class="lbl">Sites sans liste de base</div><div class="val">{{ nb_sites_sans_liste }}</div><div class="det">à compléter</div></div></div>
+</div>
+
+<div class="carte" style="margin-bottom:16px">
+  <div class="carte-tete"><h2><i data-lucide="building-2"></i> Budget par site</h2>
+    <a class="droite" href="{% url 'site_list' %}">← Tous les sites</a></div>
+  <div class="table-wrap"><table>
+    <tr><th>Site</th><th class="num">Produits dans la liste</th><th class="num">Budget à prévoir</th><th class="num">Déjà envoyé</th><th class="num">Reste</th></tr>
+    {% for l in lignes %}
+    <tr {% if not l.nb %}class="muted"{% endif %}>
+      <td class="fort"><a href="{% url 'site_detail' l.site.pk %}">{{ l.site.nom }}</a></td>
+      <td class="num">{% if l.nb %}{{ l.nb }}{% else %}<span class="rouge-txt">liste vide</span>{% endif %}</td>
+      <td class="num fort">{{ l.prevu|espace }}</td>
+      <td class="num">{{ l.envoye|espace }}</td>
+      <td class="num">{{ l.reste|espace }}</td>
+    </tr>
+    {% empty %}<tr><td colspan="5" class="vide">Aucun site actif.</td></tr>{% endfor %}
+    <tr class="fort"><td>Total</td><td></td><td class="num">{{ total_prevu|espace }} FCFA</td><td class="num">{{ total_envoye|espace }}</td><td class="num">{{ total_reste|espace }}</td></tr>
+  </table></div>
+</div>
+
+<div class="carte">
+  <div class="carte-tete"><h2><i data-lucide="package"></i> Répartition par produit et par site</h2>
+    <span class="droite">
+      <button type="button" class="btn btn-petit btn-primaire" id="vue-qte">Quantités</button>
+      <button type="button" class="btn btn-petit" id="vue-mnt">Montants (FCFA)</button>
+    </span></div>
+  <p class="muted" style="margin:-6px 0 12px;font-size:12.5px">Chaque ligne = un produit : sa quantité dans chaque site, puis le total tous sites × le prix unitaire = ce qu'il faut prévoir pour {{ libelle|lower }}.</p>
+  <div class="table-wrap"><table>
+    <tr><th>Produit</th>{% for s in colonnes %}<th class="num">{{ s.nom }}</th>{% endfor %}
+      <th class="num">Total (tous sites)</th><th class="num">Prix unitaire</th><th class="num">Coût total</th></tr>
+    {% for m in matrice %}
+    <tr>
+      <td class="fort">{{ m.produit.nom }}{% if m.produit.unite %} <span class="muted" style="font-weight:400">({{ m.produit.unite }})</span>{% endif %}</td>
+      {% for c in m.cases %}<td class="num">{% if c.qte %}<span class="vq">{{ c.qte }}</span><span class="vm" style="display:none">{{ c.cout|espace }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>{% endfor %}
+      <td class="num fort"><span class="vq">{{ m.qte }}</span><span class="vm" style="display:none">{{ m.cout|espace }}</span></td>
+      <td class="num muted">{{ m.pu|espace }}</td>
+      <td class="num fort">{{ m.cout|espace }}</td>
+    </tr>
+    {% empty %}<tr><td colspan="{{ colonnes|length|add:4 }}" class="vide">Aucune liste de base enregistrée.</td></tr>{% endfor %}
+    {% if matrice %}
+    <tr class="fort"><td>Budget du site (tous produits)</td>
+      {% for l in lignes %}<td class="num">{{ l.prevu|espace }}</td>{% endfor %}
+      <td class="num"></td><td class="num"></td><td class="num">{{ total_prevu|espace }} FCFA</td></tr>
+    {% endif %}
+  </table></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    const bq = document.getElementById('vue-qte'), bm = document.getElementById('vue-mnt');
+    function vue(montants) {
+      document.querySelectorAll('.vq').forEach(e => e.style.display = montants ? 'none' : '');
+      document.querySelectorAll('.vm').forEach(e => e.style.display = montants ? '' : 'none');
+      bq.classList.toggle('btn-primaire', !montants);
+      bm.classList.toggle('btn-primaire', montants);
+    }
+    bq.addEventListener('click', () => vue(false));
+    bm.addEventListener('click', () => vue(true));
+  })();
+</script>
+
+{% endblock %}

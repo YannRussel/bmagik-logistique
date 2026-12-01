@@ -1,0 +1,47 @@
+{% extends "logistique/base.html" %}{% load relota %}
+{% block title %}{{ f.nom }}{% endblock %}
+{% block icone %}building{% endblock %}
+{% block h1 %}{{ f.nom }}{% endblock %}
+{% block sous_titre %}Fournisseur{% if f.produits_fournis %} · {{ f.produits_fournis }}{% endif %}{% endblock %}
+{% block content %}
+<div class="barre-actions">
+  <a class="btn btn-primaire" href="{% url 'entree_create' %}?fournisseur={{ f.pk }}"><i data-lucide="package-plus"></i> Nouvelle entrée de ce fournisseur</a>
+  <a class="btn" href="{% url 'fournisseur_update' f.pk %}"><i data-lucide="pencil"></i> Modifier</a>
+  <a class="btn" href="{% url 'fournisseur_list' %}">← Fournisseurs</a>
+</div>
+<div class="grille g-main">
+  <div>
+    <div class="carte" style="margin-bottom:16px">
+      <div class="carte-tete"><h2><i data-lucide="history"></i> Livraisons reçues</h2></div>
+      <div class="table-wrap"><table>
+        <tr><th>N° entrée</th><th>Date</th><th>Facture / BL</th><th class="num">Produits</th><th class="num">Articles</th>{% if peut_gerer %}<th class="num">Montant</th>{% endif %}</tr>
+        {% for e in entrees %}
+        <tr><td class="fort"><a href="{% url 'entree_detail' e.pk %}">{{ e.numero }}</a></td><td>{{ e.date|date:"d/m/Y" }}</td>
+          <td class="muted">{{ e.reference_fournisseur|default:"—" }}</td><td class="num">{{ e.lignes.all|length }}</td>
+          <td class="num">{{ e.nb_articles|espace }}</td>{% if peut_gerer %}<td class="num">{{ e.montant|espace }}</td>{% endif %}</tr>
+        {% empty %}<tr><td colspan="6" class="vide">Aucune livraison enregistrée.</td></tr>{% endfor %}
+        {% if peut_gerer and entrees %}<tr style="background:var(--brand-50)"><td class="fort" colspan="5">Total des achats</td><td class="num fort">{{ total_achats|fcfa }}</td></tr>{% endif %}
+      </table></div>
+    </div>
+    <div class="carte">
+      <div class="carte-tete"><h2><i data-lucide="package"></i> Produits livrés</h2></div>
+      <table>
+        {% for p in produits %}<tr><td class="fort">{{ p.produit__nom }}</td><td class="num">{{ p.qte|espace }} {{ p.produit__unite }}</td><td class="num muted">{{ p.n }} livraison{{ p.n|pluralize }}</td></tr>
+        {% empty %}<tr><td class="vide">—</td></tr>{% endfor %}
+      </table>
+    </div>
+  </div>
+  <div class="carte">
+    <div class="carte-tete"><h2><i data-lucide="contact"></i> Coordonnées</h2></div>
+    <table>
+      <tr><td class="muted">Contact</td><td class="fort">{{ f.contact|default:"—" }}</td></tr>
+      <tr><td class="muted">Téléphone</td><td>{% if f.telephone %}<a href="tel:{{ f.telephone }}">{{ f.telephone }}</a>{% else %}—{% endif %}</td></tr>
+      <tr><td class="muted">Email</td><td>{% if f.email %}<a href="mailto:{{ f.email }}">{{ f.email }}</a>{% else %}—{% endif %}</td></tr>
+      <tr><td class="muted">Adresse</td><td>{{ f.adresse|default:"—" }}</td></tr>
+      <tr><td class="muted">NIU / RCCM</td><td>{{ f.niu|default:"—" }}</td></tr>
+      <tr><td class="muted">Statut</td><td>{% if f.actif %}<span class="badge b-ok">Actif</span>{% else %}<span class="badge b-annulee">Inactif</span>{% endif %}</td></tr>
+    </table>
+    {% if f.notes %}<p class="muted" style="margin-bottom:0;white-space:pre-line">{{ f.notes }}</p>{% endif %}
+  </div>
+</div>
+{% endblock %}

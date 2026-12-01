@@ -1,0 +1,104 @@
+{% extends "logistique/base.html" %}{% load relota %}
+{% block title %}Sites{% endblock %}
+{% block icone %}building-2{% endblock %}
+{% block h1 %}Sites{% endblock %}
+{% block sous_titre %}Suivi des sites, de leurs contrôleurs et de ce qui leur est livré{% endblock %}
+{% block topbar_extra %}{% include "logistique/_periode.html" %}{% endblock %}
+
+{% block content %}
+<div class="grille g-4">
+  <div class="carte kpi"><div class="ic vert"><i data-lucide="building-2"></i></div>
+    <div><div class="lbl">Sites actifs</div><div class="val">{{ nb_sites }}</div><div class="det">sites suivis</div></div></div>
+  <a href="?type=alerte" class="carte kpi" style="color:inherit;text-decoration:none"><div class="ic rouge"><i data-lucide="triangle-alert"></i></div>
+    <div><div class="lbl">Sites à réapprovisionner</div><div class="val">{{ nb_sites_alerte }}</div><div class="det">sous le seuil ou manque signalé</div></div></a>
+  <div class="carte kpi"><div class="ic bleu"><i data-lucide="truck"></i></div>
+    <div><div class="lbl">Livraisons confirmées</div><div class="val">{{ nb_livraisons }}</div><div class="det">{{ periode_libelle|lower }}</div></div></div>
+  <div class="carte kpi"><div class="ic vert"><i data-lucide="users"></i></div>
+    <div><div class="lbl">Contrôleurs affectés</div><div class="val">{{ nb_controleurs }}</div><div class="det">responsables de site</div></div></div>
+  {% if est_super_admin %}
+  <a href="{% url 'budget_dotation' %}" class="carte kpi" style="color:inherit;text-decoration:none" title="Voir le budget détaillé"><div class="ic orange"><i data-lucide="clipboard-list"></i></div>
+    <div><div class="lbl">Dotation mensuelle prévue</div><div class="val">{{ total_dotation|espace }} <small>FCFA</small></div><div class="det">tous les sites · moy. {{ moyenne_dotation|espace }} / site</div></div></a>
+  {% endif %}
+</div>
+
+<div class="barre-actions">
+  <div class="onglets">
+    <a class="onglet {% if not type_site %}actif{% endif %}" href="?">Tous</a>
+    {% for code, nom in types %}<a class="onglet {% if type_site == code %}actif{% endif %}" href="?type={{ code }}">{{ nom }}</a>{% endfor %}
+    <a class="onglet {% if type_site == 'alerte' %}actif{% endif %}" href="?type=alerte">⚠ À réapprovisionner</a>
+  </div>
+  <span class="espace"></span>
+  <a class="btn btn-primaire" href="{% url 'site_create' %}"><i data-lucide="plus"></i> Nouveau site</a>
+  <a class="btn" href="{% url 'sortie_create' %}"><i data-lucide="truck"></i> Nouvelle sortie</a>
+  <a class="btn" href="{% url 'dotation_import' %}"><i data-lucide="file-spreadsheet"></i> Liste de base (Excel)</a>
+  {% if est_super_admin %}<a class="btn btn-primaire" href="{% url 'budget_dotation' %}"><i data-lucide="wallet"></i> Budget de dotation</a>{% endif %}
+  <a class="btn" href="{% url 'sites_rapport' 'pdf' %}?periode={{ periode }}" target="_blank" title="Une page par site"><i data-lucide="file-text"></i> Rapport par site (PDF)</a>
+  <a class="btn" href="{% url 'sites_rapport' 'xlsx' %}?periode={{ periode }}" title="Un onglet par site"><i data-lucide="file-spreadsheet"></i> Excel par site</a>
+</div>
+
+<div class="grille g-main">
+  <div class="carte">
+    <div class="carte-tete"><h2><i data-lucide="building-2"></i> Sites suivis</h2>
+      <form class="droite filtres" method="get"><input type="hidden" name="type" value="{{ type_site }}"><input type="hidden" name="periode" value="{{ periode }}">
+        <input type="text" name="q" value="{{ q }}" placeholder="Rechercher un site…"></form></div>
+    <div class="table-wrap"><table>
+      <tr><th>Site</th><th>Contrôleur</th><th>Dernière réception</th>
+        {% if est_super_admin %}<th class="num" title="Coût de la liste de base : quantité mensuelle × prix"><a href="{% url 'budget_dotation' %}">Dotation / mois ↗</a></th><th class="num">Coût reçu ({{ periode_libelle|lower }})</th>{% endif %}<th>Statut</th><th></th></tr>
+      {% for s in sites %}
+      <tr {% if not s.actif %}style="opacity:.5"{% endif %}>
+        <td class="fort"><div class="cell-nom"><span class="vignette"><i data-lucide="building"></i></span>
+          <div><a href="{% url 'site_detail' s.pk %}?periode={{ periode }}">{{ s.nom }}</a>
+          <div class="muted" style="font-weight:400;font-size:12px">{{ s.get_type_site_display }}{% if s.zone %} · {{ s.zone }}{% endif %}</div></div></div></td>
+        <td>{% if s.controleur %}{{ s.controleur|nom }}{% else %}<span class="rouge-txt">Aucun</span>{% endif %}</td>
+        <td>{{ s.derniere|date:"d/m"|default:"—" }}</td>
+        {% if est_super_admin %}<td class="num">{% if s.cout_dotation %}<a href="{% url 'budget_dotation' %}" title="Voir le budget détaillé">{{ s.cout_dotation|espace }}</a>{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td class="num fort">{{ s.valeur|espace }}</td>{% endif %}
+        <td>{% if s.nb_alertes or s.nb_signalements %}<span class="badge b-alerte">À réapprovisionner</span>
+          {% elif s.attente %}<span class="badge b-en_transit">Livraison en attente</span>
+          {% else %}<span class="badge b-ok">OK</span>{% endif %}</td>
+        <td class="num"><a href="{% url 'site_rapport' s.pk 'pdf' %}?periode={{ periode }}" target="_blank" title="Rapport PDF du site"><i data-lucide="file-text"></i></a>
+          <a href="{% url 'sortie_create' %}?site={{ s.pk }}" title="Envoyer des produits"><i data-lucide="truck"></i></a>
+          <a href="{% url 'site_update' s.pk %}" title="Modifier"><i data-lucide="pencil"></i></a></td>
+      </tr>
+      {% empty %}<tr><td colspan="7" class="vide">Aucun site. <a href="{% url 'site_create' %}">Créer le premier</a></td></tr>{% endfor %}
+    </table></div>
+  </div>
+  <div>
+    <div class="carte" style="margin-bottom:16px">
+      <div class="carte-tete"><h2><i data-lucide="pie-chart"></i> Résumé des sites</h2></div>
+      <div class="chart-box" style="height:240px"><canvas id="c-types"></canvas></div>
+    </div>
+    <div class="carte">
+      <div class="carte-tete"><h2><i data-lucide="truck"></i> Livraisons à confirmer</h2><a class="droite" href="{% url 'reception_list' %}">Voir tout</a></div>
+      <table>
+        {% for s in en_attente %}<tr><td><a href="{% url 'sortie_detail' s.pk %}">{{ s.site.nom }}</a><div class="muted" style="font-size:12px">{{ s.numero }} · {{ s.date_sortie|date:"d/m" }}</div></td><td class="num">{{ s.nb_articles }} art.</td></tr>
+        {% empty %}<tr><td class="vide">Rien en attente.</td></tr>{% endfor %}
+      </table>
+    </div>
+  </div>
+</div>
+
+{% if est_super_admin and chart_sites.labels %}
+<div class="carte">
+  <div class="carte-tete"><h2><i data-lucide="wallet"></i> Coût par site</h2><span class="droite muted">dotation mensuelle · reçu {{ periode_libelle|lower }}</span></div>
+  <div class="chart-box"><canvas id="c-sites"></canvas></div>
+</div>
+{% endif %}
+{{ chart_types|json_script:"d-types" }}{{ chart_sites|json_script:"d-sites" }}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const t = data('d-types');
+  new Chart(document.getElementById('c-types'), {
+    type: 'doughnut',
+    data: { labels: t.labels, datasets: [{ data: t.values, backgroundColor: APP.palette, borderWidth: 2 }] },
+    options: { cutout: '60%', plugins: { legend: { display: true, position: 'bottom', labels: { boxWidth: 10, usePointStyle: true } } } }
+  });
+  const s = data('d-sites'), cs = document.getElementById('c-sites');
+  APP.barres(cs, s.labels, [
+    { label: 'Dotation mensuelle', data: s.dotation, backgroundColor: APP.palette[1] },
+    { label: 'Coût reçu', data: s.values, backgroundColor: APP.vert, _brand: true }
+  ], { fcfa: true });
+</script>
+{% endblock %}

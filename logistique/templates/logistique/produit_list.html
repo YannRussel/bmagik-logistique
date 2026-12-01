@@ -1,0 +1,100 @@
+{% extends "logistique/base.html" %}{% load relota %}
+{% block title %}Stocks{% endblock %}
+{% block icone %}boxes{% endblock %}
+{% block h1 %}Gestion des stocks{% endblock %}
+{% block sous_titre %}Stock central, entrées et mouvements{% endblock %}
+
+{% block content %}
+<div class="grille g-4">
+  <div class="carte kpi"><div class="ic vert"><i data-lucide="package"></i></div>
+    <div><div class="lbl">Articles référencés</div><div class="val">{{ nb_produits }}</div><div class="det">produits, consommables, matériel</div></div></div>
+  <div class="carte kpi"><div class="ic vert"><i data-lucide="boxes"></i></div>
+    <div><div class="lbl">Stock disponible</div><div class="val">{{ stock_total|espace }}</div><div class="det">unités au dépôt</div></div></div>
+  <div class="carte kpi"><div class="ic rouge"><i data-lucide="triangle-alert"></i></div>
+    <div><div class="lbl">Articles en alerte</div><div class="val">{{ nb_alertes }}</div><div class="det">sous le seuil</div></div></div>
+  {% if est_super_admin %}
+  <div class="carte kpi"><div class="ic orange"><i data-lucide="database"></i></div>
+    <div><div class="lbl">Valeur du stock</div><div class="val">{{ valeur_stock|espace }} <small>FCFA</small></div><div class="det">au prix unitaire actuel</div></div></div>
+  {% else %}
+  <div class="carte kpi"><div class="ic bleu"><i data-lucide="truck"></i></div>
+    <div><div class="lbl">À confirmer</div><div class="val">{{ nb_en_attente }}</div><div class="det">livraisons en route</div></div></div>
+  {% endif %}
+</div>
+
+<div class="barre-actions">
+  <div class="onglets">
+    <a class="onglet {% if not cat %}actif{% endif %}" href="?">Tous</a>
+    {% for code, nom in categories %}<a class="onglet {% if cat == code %}actif{% endif %}" href="?cat={{ code }}">{{ nom }}</a>{% endfor %}
+    <a class="onglet {% if cat == 'alertes' %}actif{% endif %}" href="?cat=alertes">⚠ Alertes</a>
+  </div>
+  <span class="espace"></span>
+  <a class="btn btn-primaire" href="{% url 'produit_create' %}"><i data-lucide="plus"></i> Nouvel article</a>
+  <a class="btn" href="{% url 'entree_create' %}"><i data-lucide="package-plus"></i> Nouvelle entrée</a>
+  <a class="btn" href="{% url 'inventaire' %}"><i data-lucide="clipboard-check"></i> Inventaire</a>
+  <a class="btn" href="{% url 'stock_export' 'pdf' %}" target="_blank" title="État du stock en PDF"><i data-lucide="file-text"></i> PDF</a>
+  <a class="btn" href="{% url 'stock_export' 'xlsx' %}" title="État du stock en Excel"><i data-lucide="file-spreadsheet"></i> Excel</a>
+  <a class="btn" href="{% url 'produit_import' %}"><i data-lucide="file-spreadsheet"></i> Importer Excel</a>
+  <a class="btn" href="{% url 'sortie_create' %}"><i data-lucide="truck"></i> Sortie vers site</a>
+</div>
+
+<div class="grille g-main">
+  <div class="carte">
+    <div class="carte-tete"><h2><i data-lucide="boxes"></i> Stock central</h2>
+      <form class="droite filtres" method="get"><input type="hidden" name="cat" value="{{ cat }}">
+        <input type="text" name="q" value="{{ q }}" placeholder="Rechercher un article…"></form></div>
+    <div class="table-wrap"><table>
+      <tr><th>Réf.</th><th>Article</th><th>Catégorie</th><th class="num">Disponible</th><th class="num">Seuil</th>
+        {% if est_super_admin %}<th class="num">Prix unit.</th>{% endif %}<th>Statut</th><th></th></tr>
+      {% for p in produits %}
+      <tr {% if not p.actif %}style="opacity:.5"{% endif %}>
+        <td class="muted ref">{{ p.reference }}</td>
+        <td class="fort"><div class="cell-nom" style="min-width:150px"><span class="vignette"><i data-lucide="{% if p.categorie == 'entretien' %}spray-can{% elif p.categorie == 'consommable' %}package{% else %}wrench{% endif %}"></i></span><a href="{% url 'produit_detail' p.pk %}">{{ p.nom }}</a></div></td>
+        <td class="muted">{{ p.get_categorie_display }}</td>
+        <td class="num {% if p.statut == 'critique' %}rouge-txt{% elif p.statut == 'alerte' %}orange-txt{% else %}vert-txt{% endif %}">{{ p.stock|espace }} <span class="muted" style="font-weight:400">{{ p.unite }}</span></td>
+        <td class="num">{{ p.seuil_alerte }}</td>
+        {% if est_super_admin %}<td class="num">{{ p.prix_unitaire|espace }}</td>{% endif %}
+        <td><span class="badge b-{{ p.statut }}">{% if p.statut == 'critique' %}Critique{% elif p.statut == 'alerte' %}Alerte{% else %}OK{% endif %}</span></td>
+        <td class="num">
+          <a href="{% url 'entree_create' %}?produit={{ p.pk }}" title="Entrée"><i data-lucide="plus-circle"></i></a>
+          <a href="{% url 'produit_update' p.pk %}" title="Modifier"><i data-lucide="pencil"></i></a>
+        </td>
+      </tr>
+      {% empty %}<tr><td colspan="8" class="vide">Aucun article. <a href="{% url 'produit_create' %}">Ajouter le premier</a></td></tr>{% endfor %}
+    </table></div>
+  </div>
+
+  <div>
+    <div class="carte" style="margin-bottom:16px">
+      <div class="carte-tete"><h2><i data-lucide="pie-chart"></i> Résumé du stock</h2></div>
+      <div class="chart-box petit"><canvas id="c-rep"></canvas></div>
+      <ul class="legende" style="margin-top:12px">
+        {% for r in repartition %}<li><span class="c" style="background:{% cycle '#1a56a6' '#8db8f0' '#c9d8ee' %}"></span>{{ r.nom }} <span class="muted">({{ r.nb }})</span><span class="p">{{ r.nb|pourcent:nb_produits }}%</span></li>{% endfor %}
+      </ul>
+    </div>
+    <div class="carte" style="margin-bottom:16px">
+      <div class="carte-tete"><h2><i data-lucide="flame"></i> Les plus sortis ce mois</h2></div>
+      {% with max=plus_sortis.0.qte %}
+      {% for p in plus_sortis %}
+        <div class="barre-h"><span class="n">{{ p.produit__nom }}</span><span class="piste"><span class="remp" style="width:{{ p.qte|pourcent:max }}%"></span></span><span class="v">{{ p.qte }}</span></div>
+      {% empty %}<p class="muted">Aucune sortie ce mois.</p>{% endfor %}
+      {% endwith %}
+    </div>
+    <div class="carte">
+      <div class="carte-tete"><h2><i data-lucide="history"></i> Mouvements récents</h2><a class="droite" href="{% url 'mouvement_list' %}">Voir tout</a></div>
+      {% include "logistique/_timeline.html" %}
+    </div>
+  </div>
+</div>
+{{ chart_repartition|json_script:"d-rep" }}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const rep = data('d-rep');
+  new Chart(document.getElementById('c-rep'), {
+    type: 'doughnut',
+    data: { labels: rep.labels, datasets: [{ data: rep.values, backgroundColor: ['#1a56a6', '#8db8f0', '#c9d8ee'], borderWidth: 2 }] },
+    options: { cutout: '62%' }
+  });
+</script>
+{% endblock %}

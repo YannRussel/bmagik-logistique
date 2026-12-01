@@ -1,0 +1,36 @@
+{% extends "logistique/base.html" %}{% load relota %}
+{% block title %}Demandes d'approvisionnement{% endblock %}
+{% block icone %}clipboard-list{% endblock %}
+{% block h1 %}{% if peut_gerer %}Demandes d'approvisionnement{% else %}Mes demandes{% endif %}{% endblock %}
+{% block sous_titre %}Les demandes des contrôleurs, à préparer en sortie{% endblock %}
+
+{% block content %}
+<div class="barre-actions">
+  <div class="onglets">
+    {% for code, nom in statuts %}<a class="onglet {% if statut == code %}actif{% endif %}" href="?statut={{ code }}">{{ nom }}</a>{% endfor %}
+    <a class="onglet {% if statut == 'tous' %}actif{% endif %}" href="?statut=tous">Toutes</a>
+  </div>
+  <span class="espace"></span>
+  {% if est_controleur %}<a class="btn btn-primaire" href="{% url 'demande_create' %}"><i data-lucide="plus"></i> Nouvelle demande</a>{% endif %}
+</div>
+
+{% for d in demandes %}
+<a class="carte carte-livraison" href="{% url 'demande_detail' d.pk %}">
+  <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+    <div class="ic {% if d.type == 'mensuelle' %}vert{% else %}orange{% endif %}" style="width:44px;height:44px;border-radius:12px;display:grid;place-items:center">
+      <i data-lucide="{% if d.type == 'mensuelle' %}calendar-check{% else %}zap{% endif %}"></i></div>
+    <div style="flex:1;min-width:200px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <strong style="font-size:15px">{{ d.site.nom }}</strong>
+        <span class="badge b-{% if d.statut == 'en_attente' %}en_transit{% elif d.statut == 'servie' %}ok{% else %}annulee{% endif %}">{{ d.get_statut_display }}</span>
+      </div>
+      <div class="muted">{{ d.numero }} · {{ d.get_type_display }} · {{ d.mois|date:"F Y" }} · {{ d.cree_le|date:"d/m H:i" }}{% if d.cree_par %} · {{ d.cree_par|nom }}{% endif %}</div>
+      <div class="muted" style="font-size:12.5px">{% for l in d.lignes.all|slice:":6" %}{{ l.produit.nom }} ×{{ l.quantite }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if d.lignes.all|length > 6 %}, …{% endif %}</div>
+    </div>
+    {% if peut_gerer and d.est_en_attente %}<span class="btn btn-primaire">Préparer →</span>{% endif %}
+  </div>
+</a>
+{% empty %}
+<div class="carte vide"><i data-lucide="check-circle-2" style="width:32px;height:32px;color:var(--brand-500)"></i><br>Aucune demande ici.</div>
+{% endfor %}
+{% endblock %}

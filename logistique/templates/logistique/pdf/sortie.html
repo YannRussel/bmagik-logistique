@@ -1,0 +1,33 @@
+{% extends "logistique/pdf/base_pdf.html" %}{% load relota %}
+{% block titre %}Bon de livraison {{ sortie.numero }}{% endblock %}
+{% block h1 %}Bon de livraison{% endblock %}
+{% block entete_doc %}<div class="num">{{ sortie.numero }}</div><div class="sous">Approvisionnement de {{ sortie.mois|date:"F Y" }}</div>{% endblock %}
+{% block contenu %}
+<div class="infos">
+  <div class="bloc"><div class="l">Site livré</div><div class="v">{{ sortie.site.nom }}</div><div class="muted">{{ sortie.site.adresse|default:sortie.site.zone }}</div></div>
+  <div class="bloc"><div class="l">Contrôleur du site</div><div class="v">{{ sortie.site.controleur|nom:"Contrôleur général" }}</div></div>
+  <div class="bloc"><div class="l">Sortie du magasin</div><div class="v">{{ sortie.date_sortie|date:"d/m/Y à H:i" }}</div><div class="muted">par {{ sortie.cree_par|nom }}</div></div>
+  <div class="bloc"><div class="l">Statut</div><div class="v">{{ sortie.get_statut_display }}</div>{% if sortie.date_reception %}<div class="muted">le {{ sortie.date_reception|date:"d/m/Y H:i" }}</div>{% endif %}</div>
+</div>
+{% if sortie.demande %}<p class="muted" style="margin:0 0 8px">Suite à la demande {{ sortie.demande.numero }}.</p>{% endif %}
+<table>
+  <thead><tr><th>Réf.</th><th>Produit</th><th>Unité</th><th class="num">Qté livrée</th><th class="num">Qté reçue</th>{% if avec_prix %}<th class="num">Prix unit.</th><th class="num">Montant reçu</th>{% endif %}<th>Observation</th></tr></thead>
+  <tbody>
+  {% for l in lignes %}
+  <tr><td class="muted">{{ l.produit.reference }}</td><td class="fort">{{ l.produit.nom }}</td><td>{{ l.produit.unite }}</td>
+    <td class="num fort">{{ l.quantite_envoyee|espace }}</td>
+    <td class="num">{% if l.quantite_recue is None %}&nbsp;{% else %}{{ l.quantite_recue|espace }}{% endif %}</td>
+    {% if avec_prix %}<td class="num">{{ l.prix_unitaire|espace }}</td><td class="num">{% if l.quantite_recue is not None %}{{ l.valeur_recue|espace }}{% endif %}</td>{% endif %}
+    <td>{% if l.ecart %}<span class="moins">{{ l.ecart }} manquant{{ l.ecart|pluralize }}</span>{% endif %}</td></tr>
+  {% endfor %}
+  <tr class="total"><td></td><td>Total</td><td></td><td class="num">{{ sortie.nb_articles|espace }}</td><td class="num">{% if not sortie.est_en_attente %}{{ sortie.nb_recus|espace }}{% endif %}</td>{% if avec_prix %}<td></td><td class="num">{% if not sortie.est_en_attente %}{{ sortie.valeur_recue|fcfa }}{% endif %}</td>{% endif %}<td></td></tr>
+  </tbody>
+</table>
+{% if sortie.note %}<div class="note"><strong>Note :</strong> {{ sortie.note }}</div>{% endif %}
+{% if sortie.commentaire_reception %}<div class="note"><strong>Commentaire à la réception :</strong> {{ sortie.commentaire_reception }}</div>{% endif %}
+<div class="signatures">
+  <div class="sig"><strong>Magasinier</strong>{{ sortie.cree_par|nom:"" }}</div>
+  <div class="sig"><strong>Livreur / chauffeur</strong>Nom et signature</div>
+  <div class="sig"><strong>Reçu par (site)</strong>{% if sortie.recu_par %}{{ sortie.recu_par|nom }} — {{ sortie.date_reception|date:"d/m/Y" }}{% else %}Nom, date et signature{% endif %}</div>
+</div>
+{% endblock %}

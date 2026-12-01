@@ -1,0 +1,16 @@
+{% load relota %}<div class="table-wrap"><table>
+  <tr><th>N° bon</th><th>Site</th><th>Date sortie</th><th class="num">Articles</th><th>Statut</th><th>Confirmé le</th>
+    {% if est_super_admin %}<th class="num">Valeur reçue</th>{% endif %}<th></th></tr>
+  {% for s in sorties %}
+  <tr>
+    <td class="fort"><a href="{% url 'sortie_detail' s.pk %}">{{ s.numero }}</a></td>
+    <td>{{ s.site.nom }}</td>
+    <td>{{ s.date_sortie|date:"d/m/Y H:i" }}</td>
+    <td class="num">{% if s.est_en_attente %}{{ s.nb_articles }}{% else %}{{ s.nb_recus }}/{{ s.nb_articles }}{% endif %}</td>
+    <td><span class="badge b-{{ s.statut }}">{{ s.get_statut_display }}</span></td>
+    <td class="muted">{{ s.date_reception|date:"d/m/Y H:i"|default:"—" }}</td>
+    {% if est_super_admin %}<td class="num">{% if s.est_en_attente %}—{% else %}{{ s.valeur_recue|espace }}{% endif %}</td>{% endif %}
+    <td class="num">{% if s.est_en_attente and s.site.controleur_id == user.pk or s.est_en_attente and est_controleur_general or s.est_en_attente and est_super_admin %}<a class="btn btn-primaire btn-petit" href="{% url 'reception' s.pk %}">Confirmer</a>{% else %}<a href="{% url 'sortie_detail' s.pk %}"><i data-lucide="eye"></i></a>{% endif %}</td>
+  </tr>
+  {% empty %}<tr><td colspan="8" class="vide">Aucune sortie.</td></tr>{% endfor %}
+</table></div>

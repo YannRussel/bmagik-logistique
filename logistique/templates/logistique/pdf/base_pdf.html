@@ -1,0 +1,50 @@
+{% load relota %}<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>{% block titre %}{% endblock %}</title>
+<style>
+  @page { size: A4 {% block orientation %}portrait{% endblock %}; margin: 16mm 13mm 18mm;
+    @bottom-left { content: "Relota Logistique — Établissement Raïna Elota · {{ genere_le|date:'d/m/Y H:i' }}"; font: 7.5pt "DejaVu Sans", sans-serif; color: #7a8390; }
+    @bottom-right { content: "Page " counter(page) " / " counter(pages); font: 7.5pt "DejaVu Sans", sans-serif; color: #7a8390; } }
+  * { box-sizing: border-box; }
+  body { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 9pt; color: #14203a; margin: 0; }
+  .entete { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #0f3a6e; padding-bottom: 8px; margin-bottom: 12px; }
+  .marque { display: flex; gap: 10px; align-items: center; }
+  .marque img { width: 38px; height: 38px; border-radius: 8px; }
+  .marque .n { font-weight: bold; font-size: 13pt; letter-spacing: 2px; color: #0f3a6e; }
+  .marque .s { font-size: 8pt; color: #5b667a; }
+  .doc { text-align: right; }
+  .doc h1 { margin: 0; font-size: 15pt; color: #0f3a6e; }
+  .doc .num { font-size: 10pt; font-weight: bold; margin-top: 2px; }
+  .doc .sous { font-size: 8.5pt; color: #5b667a; margin-top: 2px; }
+  .infos { display: flex; gap: 10px; margin-bottom: 12px; }
+  .infos .bloc { flex: 1; border: 1px solid #e3e8f0; border-radius: 6px; padding: 7px 9px; }
+  .infos .bloc .l { font-size: 7.5pt; color: #5b667a; text-transform: uppercase; letter-spacing: .5px; }
+  .infos .bloc .v { font-weight: bold; margin-top: 2px; }
+  table { width: 100%; border-collapse: collapse; }
+  thead { display: table-header-group; }
+  th { background: #0f3a6e; color: #fff; font-size: 8pt; text-align: left; padding: 5px 6px; }
+  td { padding: 4.5px 6px; border-bottom: 1px solid #e3e8f0; vertical-align: top; }
+  tr { page-break-inside: avoid; }
+  tbody tr:nth-child(even) td { background: #f6f8fc; }
+  .num { text-align: right; white-space: nowrap; }
+  .fort { font-weight: bold; }
+  .muted { color: #5b667a; }
+  .total td { background: #e5eefb !important; font-weight: bold; border-top: 1.5px solid #0f3a6e; }
+  .plus { color: #1f8a55; font-weight: bold; } .moins { color: #c23b3b; font-weight: bold; }
+  .badge { display: inline-block; padding: 1px 7px; border-radius: 9px; font-size: 7.5pt; font-weight: bold; }
+  .b-ok { background: #e5f5ec; color: #1f8a55; } .b-alerte { background: #fdf1e3; color: #b36a1d; } .b-critique { background: #fdecec; color: #c23b3b; }
+  .note { margin-top: 10px; padding: 7px 9px; background: #fdf8ec; border-left: 3px solid #e0a24b; font-size: 8.5pt; }
+  .signatures { display: flex; gap: 14px; margin-top: 26px; page-break-inside: avoid; }
+  .signatures .sig { flex: 1; border: 1px solid #c9d4e5; border-radius: 6px; height: 78px; padding: 6px 8px; font-size: 8pt; color: #5b667a; }
+  .signatures .sig strong { color: #14203a; display: block; }
+  h2 { font-size: 10.5pt; color: #0f3a6e; margin: 14px 0 6px; }
+  .resume { display: flex; gap: 8px; margin-bottom: 12px; }
+  .resume .k { flex: 1; background: #f2f6fd; border-radius: 6px; padding: 6px 9px; }
+  .resume .k .l { font-size: 7.5pt; color: #5b667a; } .resume .k .v { font-size: 12pt; font-weight: bold; color: #0f3a6e; }
+</style></head>
+<body>
+  <div class="entete">
+    <div class="marque">{% if logo %}<img src="{{ logo }}">{% endif %}<div><div class="n">RELOTA LOGISTIQUE</div><div class="s">Établissement Raïna Elota</div></div></div>
+    <div class="doc"><h1>{% block h1 %}{% endblock %}</h1>{% block entete_doc %}{% endblock %}</div>
+  </div>
+  {% block contenu %}{% endblock %}
+</body></html>

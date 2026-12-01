@@ -1,0 +1,59 @@
+{% extends "logistique/base.html" %}{% load relota %}
+{% block title %}{{ d.numero }}{% endblock %}
+{% block icone %}clipboard-list{% endblock %}
+{% block h1 %}Demande {{ d.numero }}{% endblock %}
+{% block sous_titre %}{{ d.site.nom }} · {{ d.get_type_display }} · {{ d.mois|date:"F Y" }}{% endblock %}
+
+{% block content %}
+<div class="barre-actions">
+  <span class="badge b-{% if d.statut == 'en_attente' %}en_transit{% elif d.statut == 'servie' %}ok{% else %}annulee{% endif %}" style="font-size:13.5px;padding:6px 14px">{{ d.get_statut_display }}</span>
+  <span class="espace"></span>
+  <a class="btn" href="{% url 'demande_pdf' d.pk %}" target="_blank"><i data-lucide="printer"></i> PDF</a>
+  {% if peut_gerer and d.est_en_attente %}
+    <a class="btn btn-primaire" href="{% url 'sortie_create' %}?demande={{ d.pk }}"><i data-lucide="truck"></i> Préparer la sortie</a>
+    <form method="post" action="{% url 'demande_refuser' d.pk %}" style="display:flex;gap:8px;flex-wrap:wrap" onsubmit="return confirm('Refuser cette demande ?')">{% csrf_token %}
+      <input type="text" name="motif" placeholder="Motif du refus" style="width:200px">
+      <button class="btn btn-danger" type="submit">Refuser</button>
+    </form>
+  {% endif %}
+  {% if est_controleur and not d.est_en_attente %}
+    <a class="btn" href="{% url 'demande_create' %}?site={{ d.site_id }}&type=complementaire"><i data-lucide="plus"></i> Nouvelle demande</a>
+  {% endif %}
+</div>
+
+{% if peut_gerer and d.est_en_attente and manque_stock %}
+<div class="msg msg-warning"><i data-lucide="triangle-alert"></i> Certains produits ne sont pas assez en stock au magasin : vous pourrez ajuster les quantités en préparant la sortie.</div>
+{% endif %}
+
+<div class="grille g-main">
+  <div class="carte">
+    <div class="carte-tete"><h2><i data-lucide="package"></i> Produits demandés</h2></div>
+    <div class="table-wrap"><table>
+      <tr><th>Produit</th><th class="num">Demandé</th><th class="num">Liste de base</th><th class="num">Reste sur site</th>{% if peut_gerer %}<th class="num">Dispo magasin</th>{% endif %}</tr>
+      {% for l in lignes %}
+      <tr><td class="fort">{{ l.produit.nom }} <span class="muted" style="font-weight:400">({{ l.produit.unite }})</span></td>
+        <td class="num fort">{{ l.quantite }}</td>
+        <td class="num">{% if l.dotation %}{{ l.dotation }}{% if l.quantite > l.dotation %} <span class="orange-txt" title="Plus que la liste de base">↑</span>{% endif %}{% else %}<span class="muted">hors liste</span>{% endif %}</td>
+        <td class="num">{{ l.sur_site }}</td>
+        {% if peut_gerer %}<td class="num {% if l.manque %}rouge-txt{% endif %}">{{ l.dispo }}</td>{% endif %}</tr>
+      {% endfor %}
+    </table></div>
+  </div>
+  <div class="carte">
+    <div class="carte-tete"><h2><i data-lucide="info"></i> Suivi</h2></div>
+    <ul class="timeline">
+      <li><span class="pt" style="background:var(--brand-500)"></span><div><strong>Demande envoyée</strong>
+        <small>{{ d.cree_le|date:"d/m/Y H:i" }}{% if d.cree_par %} — {{ d.cree_par|nom }}{% endif %}</small>
+        {% if d.message %}<small>« {{ d.message }} »</small>{% endif %}</div></li>
+      {% if d.statut == 'servie' %}
+        <li><span class="pt" style="background:var(--ok)"></span><div><strong>Servie</strong><small>{{ d.traite_le|date:"d/m/Y H:i" }} — {{ d.traite_par|nom:"—" }}</small></div></li>
+        {% for s in d.sorties.all %}<li><span class="pt" style="background:var(--bleu)"></span><div><strong><a href="{% url 'sortie_detail' s.pk %}">{{ s.numero }}</a></strong><small>{{ s.get_statut_display }}</small></div></li>{% endfor %}
+      {% elif d.statut == 'refusee' %}
+        <li><span class="pt" style="background:var(--rouge)"></span><div><strong>Refusée</strong><small>{{ d.traite_le|date:"d/m/Y H:i" }}{% if d.reponse %} — « {{ d.reponse }} »{% endif %}</small></div></li>
+      {% else %}
+        <li><span class="pt" style="background:var(--bord-fort)"></span><div><strong>En attente du magasin</strong></div></li>
+      {% endif %}
+    </ul>
+  </div>
+</div>
+{% endblock %}

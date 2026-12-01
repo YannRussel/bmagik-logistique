@@ -1,0 +1,36 @@
+{% extends "logistique/base.html" %}
+{% block title %}Confirmer la réception{% endblock %}
+{% block icone %}clipboard-check{% endblock %}
+{% block h1 %}Confirmer la réception{% endblock %}
+{% block sous_titre %}{{ sortie.site.nom }} · bon {{ sortie.numero }} · envoyé le {{ sortie.date_sortie|date:"d/m/Y à H:i" }}{% endblock %}
+
+{% block content %}
+<form method="post" style="max-width:640px">{% csrf_token %}
+  <div class="msg msg-info"><i data-lucide="info"></i> Cochez chaque produit reçu. Si vous avez reçu moins que prévu, corrigez la quantité. Décochez ce qui n'est pas arrivé. Les manques seront signalés automatiquement au magasin.</div>
+
+  {% for l in sortie.lignes.all %}
+  <label class="ligne-recep" id="ligne-{{ l.pk }}">
+    <input type="checkbox" name="recu_{{ l.pk }}" value="1" checked onchange="maj({{ l.pk }}, this.checked)">
+    <div class="info"><strong>{{ l.produit.nom }}</strong><span class="muted">Envoyé : {{ l.quantite_envoyee }} {{ l.produit.unite }}</span></div>
+    <input class="qte" type="number" inputmode="numeric" name="qte_{{ l.pk }}" id="qte-{{ l.pk }}" min="0" max="{{ l.quantite_envoyee }}" value="{{ l.quantite_envoyee }}">
+  </label>
+  {% endfor %}
+
+  <div class="champ" style="margin-top:16px"><label for="commentaire">Commentaire (produit abîmé, manquant…)</label>
+    <textarea name="commentaire" id="commentaire" rows="3"></textarea></div>
+
+  <button class="btn btn-primaire btn-grand" type="submit" onclick="return confirm('Confirmer la réception ? Un email récapitulatif sera envoyé.')"><i data-lucide="check-circle-2"></i> Confirmer la réception</button>
+  <p class="muted" style="text-align:center;font-size:12.5px">Une fois confirmée, la réception ne peut plus être modifiée.</p>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function maj(id, coche) {
+    const q = document.getElementById('qte-' + id);
+    q.disabled = !coche;
+    if (coche && (+q.value === 0)) q.value = q.max;
+    document.getElementById('ligne-' + id).classList.toggle('decoche', !coche);
+  }
+</script>
+{% endblock %}

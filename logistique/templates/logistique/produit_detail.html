@@ -1,0 +1,59 @@
+{% extends "logistique/base.html" %}{% load relota %}
+{% block title %}{{ produit.nom }}{% endblock %}
+{% block icone %}package{% endblock %}
+{% block h1 %}{{ produit.nom }}{% endblock %}
+{% block sous_titre %}{{ produit.reference }} · {{ produit.get_categorie_display }}{% if produit.lot_qte %} · acheté par {{ produit.lot_nom|default:"lot" }} de {{ produit.lot_qte }} {{ produit.unite }}{% endif %}{% endblock %}
+{% block content %}
+<div class="barre-actions">
+  <a class="btn btn-primaire" href="{% url 'entree_create' %}?produit={{ produit.pk }}"><i data-lucide="package-plus"></i> Entrée de stock</a>
+  <a class="btn" href="{% url 'produit_update' produit.pk %}"><i data-lucide="pencil"></i> Modifier</a>
+  <a class="btn" href="{% url 'produit_list' %}">← Retour aux stocks</a>
+</div>
+
+<div class="grille g-4">
+  <div class="carte kpi"><div class="ic vert"><i data-lucide="boxes"></i></div>
+    <div><div class="lbl">Stock central</div><div class="val">{{ produit.stock|espace }}</div><div class="det">{{ produit.unite }}</div></div></div>
+  <div class="carte kpi"><div class="ic {% if produit.statut == 'ok' %}vert{% else %}rouge{% endif %}"><i data-lucide="gauge"></i></div>
+    <div><div class="lbl">Seuil magasin / site</div><div class="val">{{ produit.seuil_alerte }} <small>/ {{ produit.seuil_site }}</small></div><div class="det"><span class="badge b-{{ produit.statut }}">{{ produit.statut|capfirst }}</span></div></div></div>
+  {% if est_super_admin %}
+  <div class="carte kpi"><div class="ic orange"><i data-lucide="tag"></i></div>
+    <div><div class="lbl">Prix unitaire</div><div class="val">{{ produit.prix_unitaire|espace }} <small>FCFA</small></div></div></div>
+  <div class="carte kpi"><div class="ic orange"><i data-lucide="database"></i></div>
+    <div><div class="lbl">Valeur en stock</div><div class="val">{{ produit.valeur_stock|espace }} <small>FCFA</small></div></div></div>
+  {% endif %}
+</div>
+
+<div class="grille g-main">
+  <div class="carte">
+    <div class="carte-tete"><h2><i data-lucide="history"></i> Historique des mouvements</h2></div>
+    <div class="table-wrap"><table>
+      <tr><th>Date</th><th>Type</th><th class="num">Qté</th><th class="num">Stock après</th><th>Détail</th><th>Par</th></tr>
+      {% for m in mouvements %}
+      <tr><td>{{ m.date|date:"d/m/Y H:i" }}</td><td>{{ m.get_type_display }}</td>
+        <td class="num {% if m.quantite > 0 %}vert-txt{% else %}rouge-txt{% endif %}">{% if m.quantite > 0 %}+{% endif %}{{ m.quantite }}</td>
+        <td class="num">{{ m.stock_apres }}</td>
+        <td>{% if m.sortie %}<a href="{% url 'sortie_detail' m.sortie.pk %}">{{ m.note }}</a>{% elif m.entree_id %}<a href="{% url 'entree_detail' m.entree_id %}">{{ m.note }}</a>{% else %}{{ m.note }}{% endif %}</td>
+        <td class="muted">{{ m.utilisateur|nom:"—" }}</td></tr>
+      {% empty %}<tr><td colspan="6" class="vide">Aucun mouvement.</td></tr>{% endfor %}
+    </table></div>
+  </div>
+  <div>
+    <div class="carte" style="margin-bottom:16px">
+      <div class="carte-tete"><h2><i data-lucide="clipboard-list"></i> Ajustement d'inventaire</h2></div>
+      <p class="muted" style="margin-top:0">Après un comptage physique, saisissez le stock réel. L'écart est enregistré dans l'historique.
+        Pour tout le magasin d'un coup : <a href="{% url 'inventaire' %}">inventaire complet</a>.</p>
+      <form method="post" action="{% url 'ajustement' produit.pk %}">{% csrf_token %}
+        {% with form=ajustement_form %}{% include "logistique/_champs.html" %}{% endwith %}
+        <button class="btn" type="submit">Ajuster le stock</button>
+      </form>
+    </div>
+    <div class="carte">
+      <div class="carte-tete"><h2><i data-lucide="map-pin"></i> Sur les sites</h2></div>
+      <table>
+        {% for ss in sur_sites %}<tr><td>{{ ss.site.nom }}</td><td class="num fort {% if ss.statut != 'ok' %}orange-txt{% endif %}">{{ ss.quantite }}</td><td class="num muted">seuil {{ ss.seuil_effectif }}</td></tr>
+        {% empty %}<tr><td class="vide">Pas encore livré sur un site.</td></tr>{% endfor %}
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

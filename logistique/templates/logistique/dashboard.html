@@ -1,0 +1,116 @@
+{% extends "logistique/base.html" %}{% load relota %}
+{% block title %}Tableau de bord{% endblock %}
+{% block icone %}bar-chart-3{% endblock %}
+{% block h1 %}Tableau de bord logistique{% endblock %}
+{% block sous_titre %}Suivi des stocks, des sorties et des réceptions sur les sites{% endblock %}
+{% block topbar_extra %}{% include "logistique/_periode.html" %}{% endblock %}
+
+{% block content %}
+<div class="grille g-4">
+  <div class="carte kpi"><div class="ic vert"><i data-lucide="boxes"></i></div>
+    <div><div class="lbl">Stock disponible</div><div class="val">{{ stock_total|espace }}</div>
+      <div class="det">unités · {{ nb_produits }} articles</div></div></div>
+  <a href="{% url 'produit_list' %}?cat=alertes" class="carte kpi" style="color:inherit;text-decoration:none"><div class="ic rouge"><i data-lucide="triangle-alert"></i></div>
+    <div><div class="lbl">Articles en alerte</div><div class="val">{{ nb_alertes }}</div>
+      <div class="det">références sous le seuil</div></div></a>
+  <a href="{% url 'demande_list' %}" class="carte kpi" style="color:inherit;text-decoration:none"><div class="ic rouge"><i data-lucide="clipboard-list"></i></div>
+    <div><div class="lbl">À traiter</div><div class="val">{{ nb_demandes_attente|add:nb_signalements }}</div>
+      <div class="det">{{ nb_demandes_attente }} demande{{ nb_demandes_attente|pluralize }} · {{ nb_signalements }} signalement{{ nb_signalements|pluralize }}</div></div></a>
+{% if est_super_admin %}
+  <a href="{% url 'rapport' %}?periode={{ periode }}" class="carte kpi" style="color:inherit;text-decoration:none"><div class="ic orange"><i data-lucide="wallet"></i></div>
+    <div><div class="lbl">Coût des sites</div><div class="val">{{ valeur_consommee|espace }} <small>FCFA</small></div>
+      <div class="det">{{ periode_libelle|lower }}</div></div></a>
+  {% else %}
+  <a href="{% url 'reception_list' %}" class="carte kpi" style="color:inherit;text-decoration:none"><div class="ic bleu"><i data-lucide="truck"></i></div>
+    <div><div class="lbl">Livraisons non confirmées</div><div class="val">{{ nb_attente }}</div>
+      <div class="det">en attente du contrôleur</div></div></a>
+  {% endif %}
+</div>
+
+<div class="grille g-dash">
+  <div class="carte">
+    <div class="carte-tete"><h2><i data-lucide="bar-chart-2"></i> Consommation par produit</h2><span class="droite muted">{{ periode_libelle }}</span></div>
+    <div class="chart-box"><canvas id="c-conso"></canvas></div>
+  </div>
+  <div class="carte">
+    <div class="carte-tete"><h2><i data-lucide="trending-up"></i> Sorties de stock — 30 derniers jours</h2></div>
+    <div class="chart-box"><canvas id="c-courbe"></canvas></div>
+  </div>
+  <div class="carte">
+    <div class="carte-tete"><h2><i data-lucide="zap"></i> Actions rapides</h2></div>
+    <div class="actions-rapides">
+      <a href="{% url 'sortie_create' %}"><i data-lucide="truck"></i> Nouvelle sortie vers un site</a>
+      <a href="{% url 'entree_create' %}"><i data-lucide="package-plus"></i> Nouvelle entrée de stock</a>
+      <a href="{% url 'produit_create' %}"><i data-lucide="plus-circle"></i> Nouveau produit</a>
+      <a href="{% url 'site_create' %}"><i data-lucide="map-pin"></i> Nouveau site</a>
+      {% if est_super_admin %}<a href="{% url 'rapport' %}"><i data-lucide="wallet"></i> Voir le coût par site</a>{% endif %}
+    </div>
+  </div>
+</div>
+
+{% if est_super_admin and chart_sites.labels %}
+<div class="carte" style="margin-bottom:16px">
+  <div class="carte-tete"><h2><i data-lucide="wallet"></i> Ce que coûte chaque site</h2>
+    <span class="droite"><span class="muted">{{ periode_libelle }}</span> <a href="{% url 'rapport' %}?periode={{ periode }}">Détail →</a></span></div>
+  <div class="chart-box petit"><canvas id="c-sites"></canvas></div>
+</div>
+{% endif %}
+
+<div class="grille g-3">
+  <div class="carte">
+    <div class="carte-tete"><h2><i data-lucide="triangle-alert" style="color:var(--rouge)"></i> Stocks critiques au magasin</h2><a class="droite" href="{% url 'produit_list' %}?cat=alertes">Voir tout</a></div>
+    <div class="table-wrap"><table>
+      <tr><th>Article</th><th class="num">Dispo</th><th class="num">Seuil</th><th>Statut</th></tr>
+      {% for p in alertes %}
+      <tr><td><a href="{% url 'produit_detail' p.pk %}">{{ p.nom }}</a></td>
+        <td class="num {% if p.statut == 'critique' %}rouge-txt{% else %}orange-txt{% endif %}">{{ p.stock }}</td>
+        <td class="num">{{ p.seuil_alerte }}</td>
+        <td><span class="badge b-{{ p.statut }}">{% if p.statut == 'critique' %}Critique{% else %}Alerte{% endif %}</span></td></tr>
+      {% empty %}<tr><td colspan="4" class="vide">Aucun article sous le seuil 👍</td></tr>{% endfor %}
+    </table></div>
+  </div>
+  <div class="carte">
+    <div class="carte-tete"><h2><i data-lucide="truck"></i> En attente de réception</h2><a class="droite" href="{% url 'reception_list' %}">Voir tout</a></div>
+    <div class="table-wrap"><table>
+      <tr><th>Site</th><th class="num">Articles</th><th>Envoyé</th></tr>
+      {% for s in en_attente %}
+      <tr><td><a href="{% url 'sortie_detail' s.pk %}"><i data-lucide="map-pin" style="width:14px;height:14px;vertical-align:-2px"></i> {{ s.site.nom }}</a></td>
+        <td class="num">{{ s.nb_articles }}</td>
+        <td class="muted">{{ s.date_sortie|timesince }}</td></tr>
+      {% empty %}<tr><td colspan="3" class="vide">Toutes les livraisons sont confirmées.</td></tr>{% endfor %}
+    </table></div>
+  </div>
+  <div class="carte">
+    <div class="carte-tete"><h2><i data-lucide="clipboard-list"></i> Demandes et signalements</h2><a class="droite" href="{% url 'demande_list' %}">Voir tout</a></div>
+    <table>
+      {% for d in demandes_attente %}
+      <tr><td><strong>{{ d.site.nom }}</strong><div class="muted" style="font-size:12px">📋 {{ d.get_type_display }} · {{ d.lignes.all|length }} produit(s)</div></td>
+        <td class="num"><a class="btn btn-petit btn-primaire" href="{% url 'sortie_create' %}?demande={{ d.pk }}">Préparer</a></td></tr>
+      {% endfor %}
+      {% for s in signalements %}
+      <tr><td><strong>{{ s.site.nom }}</strong><div class="muted" style="font-size:12px">{{ s.produit.nom|default:"Plusieurs produits" }} · {{ s.get_type_display }}</div></td>
+        <td class="num"><a class="btn btn-petit btn-primaire" href="{% url 'sortie_create' %}?signalement={{ s.pk }}">Réappro.</a></td></tr>
+      {% empty %}{% if not demandes_attente %}<tr><td class="vide">Rien à traiter 👍</td></tr>{% endif %}{% endfor %}
+    </table>
+  </div>
+</div>
+</div>
+
+{{ chart_conso|json_script:"d-conso" }}{{ chart_courbe|json_script:"d-courbe" }}{{ chart_sites|json_script:"d-sites" }}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const conso = data('d-conso');
+  APP.barres(document.getElementById('c-conso'), conso.labels, [{ data: conso.values, backgroundColor: APP.vert, _brand: true }],
+             { titre: 'Quantité utilisée sur les sites' });
+  const courbe = data('d-courbe');
+  new Chart(document.getElementById('c-courbe'), {
+    type: 'line',
+    data: { labels: courbe.labels, datasets: [{ _brand: true, data: courbe.values, borderColor: APP.vert, backgroundColor: 'rgba(26,86,166,.08)', fill: true, tension: .35, pointRadius: 2 }] },
+    options: { scales: { y: { beginAtZero: true }, x: { grid: { display: false }, ticks: { maxTicksLimit: APP.mobile() ? 5 : 7, maxRotation: 0 } } } }
+  });
+  const sites = data('d-sites'), cs = document.getElementById('c-sites');
+  APP.barres(cs, sites.labels, [{ data: sites.values, backgroundColor: APP.orange }], { horizontal: true, fcfa: true });
+</script>
+{% endblock %}

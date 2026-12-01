@@ -1,0 +1,126 @@
+{% extends "logistique/base.html" %}
+{% block title %}Demande d'approvisionnement{% endblock %}
+{% block icone %}clipboard-list{% endblock %}
+{% block h1 %}Demande d'approvisionnement{% endblock %}
+{% block sous_titre %}Ajoutez tous les produits dont vous avez besoin, puis envoyez la demande au magasin{% endblock %}
+
+{% block content %}
+<form method="post" id="form-demande" style="max-width:760px">{% csrf_token %}
+  <div class="carte" style="margin-bottom:16px">
+    <div class="grille g-2" style="margin-bottom:0">
+      <div class="champ"><label for="site">Site</label>
+        <select name="site" id="site" {% if sites|length == 1 %}style="pointer-events:none;background:var(--brand-50)"{% endif %}>
+          {% for s in sites %}<option value="{{ s.pk }}" {% if s.pk == site.pk %}selected{% endif %}>{{ s.nom }}</option>{% endfor %}
+        </select></div>
+      <div class="champ"><label for="mois">Mois concerné</label>
+        <select name="mois" id="mois">
+          {% for val, d, choisi in mois_proposes %}<option value="{{ val }}" {% if choisi %}selected{% endif %}>{{ d|date:"F Y"|capfirst }}</option>{% endfor %}
+        </select></div>
+    </div>
+    <div class="champ" style="margin-bottom:0"><label>Type de demande</label>
+      <div class="onglets">
+        {% for code, nom in types %}
+        <label class="onglet {% if code == type %}actif{% endif %}" style="cursor:pointer">
+          <input type="radio" name="type" value="{{ code }}" {% if code == type %}checked{% endif %} style="display:none"> {{ nom }}</label>
+        {% endfor %}
+      </div>
+      <div class="aide" id="aide-type"></div>
+    </div>
+  </div>
+
+  {% if deja %}
+  <div class="msg msg-warning"><i data-lucide="info"></i>
+    <span>Une demande du mois existe déjà pour ce site ({{ deja.numero }}, {{ deja.get_statut_display|lower }}).
+    Vous pouvez quand même en faire une autre : elle sera notée dans le même mois. Pour un besoin en plus, choisissez plutôt « Complément / urgence ».</span></div>
+  {% endif %}
+
+  <div class="carte" style="margin-bottom:16px">
+    <div class="carte-tete"><h2><i data-lucide="package"></i> Produits demandés</h2>
+      <span class="droite muted" id="total">0 article</span></div>
+    <div id="lignes"></div>
+    <div class="barre-actions" style="margin:6px 0 0">
+      <button type="button" class="btn" id="ajouter"><i data-lucide="plus"></i> Ajouter un produit</button>
+      <button type="button" class="btn" id="charger-base" style="display:none"><i data-lucide="list-restart"></i> Recharger la liste de base</button>
+    </div>
+  </div>
+
+  <div class="carte">
+    <div class="champ"><label for="message">Message pour le magasin (facultatif)</label>
+      <textarea name="message" id="message" rows="2" placeholder="Ex. : besoin urgent pour le nettoyage du bloc B"></textarea></div>
+    <button class="btn btn-primaire btn-grand" type="submit"><i data-lucide="send"></i> Envoyer la demande</button>
+  </div>
+</form>
+
+<template id="tpl-ligne">
+  <div class="ligne-demande">
+    <select name="produit">
+      <option value="">— Choisir un produit —</option>
+      {% for p in produits %}<option value="{{ p.pk }}">{{ p.nom }}{% if p.unite %} ({{ p.unite }}){% endif %}</option>{% endfor %}
+    </select>
+    <input class="qte" type="number" inputmode="numeric" name="quantite" min="1" placeholder="Qté">
+    <button type="button" class="btn btn-petit btn-danger suppr" title="Retirer">✕</button>
+    <div class="info-ligne muted"></div>
+  </div>
+</template>
+{{ donnees|json_script:"d-demande" }}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const D = data('d-demande');
+  const zone = document.getElementById('lignes'), tpl = document.getElementById('tpl-ligne');
+  const siteSel = document.getElementById('site');
+  const typeRadios = [...document.querySelectorAll('input[name=type]')];
+  const typeCourant = () => typeRadios.find(r => r.checked).value;
+  const base = () => D.dotations[siteSel.value] || [];
+
+  function info(ligne) {
+    const p = ligne.querySelector('select').value, i = ligne.querySelector('.info-ligne');
+    if (!p) { i.textContent = ''; return; }
+    const surSite = (D.stock_site[siteSel.value] || {})[p];
+    const dot = base().find(d => String(d.produit) === p);
+    i.textContent = [dot ? 'Liste de base : ' + dot.quantite + '/mois' : 'Hors liste de base',
+                     surSite !== undefined ? 'Reste sur site : ' + surSite : ''].filter(Boolean).join(' · ');
+  }
+  function total() {
+    let n = 0, l = 0;
+    zone.querySelectorAll('.ligne-demande').forEach(x => { const q = +x.querySelector('.qte').value || 0; if (q) { n += q; l++; } });
+    document.getElementById('total').textContent = l + ' produit' + (l > 1 ? 's' : '') + ' · ' + n + ' article' + (n > 1 ? 's' : '');
+  }
+  function ajouter(prod, qte, focus) {
+    zone.appendChild(tpl.content.cloneNode(true));
+    const l = zone.lastElementChild, sel = l.querySelector('select'), q = l.querySelector('.qte');
+    if (prod) sel.value = String(prod);
+    if (qte) q.value = qte;
+    l.querySelector('.suppr').onclick = () => { l.remove(); total(); };
+    sel.onchange = () => { info(l); total(); };
+    q.oninput = total;
+    info(l);
+    if (focus) sel.focus();
+  }
+  function remplir() {
+    zone.innerHTML = '';
+    if (typeCourant() === 'mensuelle' && base().length) base().forEach(d => ajouter(d.produit, d.quantite));
+    else if (D.produit_force) ajouter(D.produit_force, '');
+    else ajouter();
+    total(); majAide();
+  }
+  function majAide() {
+    const mens = typeCourant() === 'mensuelle';
+    document.getElementById('aide-type').textContent = mens
+      ? (base().length ? 'Pré-rempli avec la liste de base du site : ajustez les quantités, retirez ou ajoutez des produits.'
+                       : "Ce site n'a pas encore de liste de base : ajoutez les produits un par un.")
+      : 'Pour un besoin en plus dans le mois : ajoutez seulement les produits qui manquent.';
+    document.getElementById('charger-base').style.display = mens && base().length ? '' : 'none';
+    typeRadios.forEach(r => r.parentElement.classList.toggle('actif', r.checked));
+  }
+
+  document.getElementById('ajouter').onclick = () => ajouter(null, null, true);
+  document.getElementById('charger-base').onclick = () => { if (confirm('Remplacer les lignes par la liste de base ?')) remplir(); };
+  typeRadios.forEach(r => r.onchange = () => { const vide = ![...zone.querySelectorAll('.qte')].some(q => q.value); if (vide || confirm('Recommencer la liste avec ce type de demande ?')) remplir(); else majAide(); });
+  siteSel.onchange = () => { location.search = '?site=' + siteSel.value + '&type=' + typeCourant(); };
+  remplir();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,51 @@
+{% extends "logistique/base.html" %}
+{% block title %}Stock de mon site{% endblock %}
+{% block icone %}package{% endblock %}
+{% block h1 %}Stock de mon site{% endblock %}
+{% block sous_titre %}{% if site %}{{ site.nom }} — ce qu'il reste sur place{% else %}Aucun site ne vous est affecté{% endif %}{% endblock %}
+
+{% block content %}
+{% include "logistique/_choix_site.html" %}
+{% if site %}
+<div class="barre-actions">
+  <a class="btn btn-primaire" href="{% url 'utilisation_create' %}?site={{ site.pk }}"><i data-lucide="pencil-line"></i> Noter mes utilisations</a>
+  <a class="btn" href="{% url 'demande_create' %}?site={{ site.pk }}&type=complementaire"><i data-lucide="clipboard-plus"></i> Demander des produits</a>
+  <a class="btn" href="{% url 'site_rapport' site.pk 'pdf' %}" target="_blank"><i data-lucide="file-text"></i> Rapport du mois (PDF)</a>
+  {% if sites|length > 1 %}<a class="btn" href="{% url 'sites_rapport' 'pdf' %}" target="_blank"><i data-lucide="files"></i> Tous mes sites (PDF)</a>{% endif %}
+</div>
+
+{% if nb_alertes %}
+<div class="msg msg-error"><i data-lucide="triangle-alert"></i> {{ nb_alertes }} produit{{ nb_alertes|pluralize }} sous le seuil. Le magasin a été prévenu automatiquement.</div>
+{% endif %}
+
+<div class="grille g-main">
+  <div>
+    {% for ss in stock %}
+    <div class="ligne-util">
+      <span class="vignette"><i data-lucide="package"></i></span>
+      <div class="info">
+        <strong>{{ ss.produit.nom }}</strong>
+        <span class="muted">Seuil : {{ ss.seuil_effectif }} {{ ss.produit.unite }}</span>
+        <div class="jauge"><span style="width:{% widthratio ss.quantite ss.seuil_effectif|add:ss.seuil_effectif 100 %}%;max-width:100%;background:{% if ss.statut == 'critique' %}var(--rouge){% elif ss.statut == 'alerte' %}var(--orange){% else %}var(--ok){% endif %}"></span></div>
+      </div>
+      <div style="text-align:right">
+        <div class="{% if ss.statut == 'critique' %}rouge-txt{% elif ss.statut == 'alerte' %}orange-txt{% else %}vert-txt{% endif %}" style="font-size:20px">{{ ss.quantite }}</div>
+        <span class="badge b-{{ ss.statut }}">{% if ss.statut == 'critique' %}Épuisé{% elif ss.statut == 'alerte' %}Sous le seuil{% else %}OK{% endif %}</span>
+      </div>
+      <a class="btn btn-petit" href="{% url 'utilisation_create' %}?site={{ site.pk }}&produit={{ ss.produit_id }}" title="Noter une utilisation"><i data-lucide="minus"></i></a>
+    </div>
+    {% empty %}
+    <div class="carte vide">Aucun produit sur ce site pour l'instant. Le stock se remplit quand vous confirmez une réception.</div>
+    {% endfor %}
+  </div>
+  <div class="carte">
+    <div class="carte-tete"><h2><i data-lucide="history"></i> Dernières utilisations</h2></div>
+    <ul class="timeline">
+      {% for u in utilisations %}
+      <li><span class="pt" style="background:#2f6fdf"></span><div><strong>{{ u.produit.nom }}</strong><small>{{ u.date|date:"d/m H:i" }}{% if u.note %} — {{ u.note }}{% endif %}</small></div><span class="q rouge-txt">−{{ u.quantite }}</span></li>
+      {% empty %}<li class="muted">Rien de noté pour l'instant.</li>{% endfor %}
+    </ul>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

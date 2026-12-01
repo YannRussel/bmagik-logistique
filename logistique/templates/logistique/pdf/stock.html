@@ -1,0 +1,25 @@
+{% extends "logistique/pdf/base_pdf.html" %}{% load relota %}
+{% block titre %}État du stock{% endblock %}
+{% block h1 %}État du stock{% endblock %}
+{% block entete_doc %}<div class="sous">Magasin central · au {{ genere_le|date:"d/m/Y à H:i" }}</div>{% endblock %}
+{% block contenu %}
+<div class="resume">
+  <div class="k"><div class="l">Articles</div><div class="v">{{ produits|length }}</div></div>
+  <div class="k"><div class="l">Unités en stock</div><div class="v">{{ total_stock|espace }}</div></div>
+  <div class="k"><div class="l">En alerte / critiques</div><div class="v">{{ nb_alertes }}</div></div>
+  {% if avec_prix %}<div class="k"><div class="l">Valeur du stock</div><div class="v">{{ valeur|fcfa }}</div></div>{% endif %}
+</div>
+<table>
+  <thead><tr><th>Réf.</th><th>Article</th><th>Catégorie</th><th>Unité</th><th class="num">Stock</th><th class="num">Seuil</th><th>Statut</th>{% if avec_prix %}<th class="num">Prix unit.</th><th class="num">Valeur</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for p in produits %}
+  <tr><td class="muted">{{ p.reference }}</td><td class="fort">{{ p.nom }}</td><td>{{ p.get_categorie_display }}</td><td>{{ p.unite }}</td>
+    <td class="num fort">{{ p.stock|espace }}</td><td class="num">{{ p.seuil_alerte }}</td>
+    <td><span class="badge b-{{ p.statut }}">{% if p.statut == 'critique' %}Critique{% elif p.statut == 'alerte' %}Alerte{% else %}OK{% endif %}</span></td>
+    {% if avec_prix %}<td class="num">{{ p.prix_unitaire|espace }}</td><td class="num">{{ p.valeur_stock|espace }}</td>{% endif %}</tr>
+  {% endfor %}
+  <tr class="total"><td></td><td>Total</td><td></td><td></td><td class="num">{{ total_stock|espace }}</td><td></td><td></td>{% if avec_prix %}<td></td><td class="num">{{ valeur|espace }}</td>{% endif %}</tr>
+  </tbody>
+</table>
+<div class="signatures"><div class="sig"><strong>Établi par</strong>{{ genere_par|nom:"" }}</div><div class="sig"><strong>Vérifié par</strong>Nom, date et signature</div></div>
+{% endblock %}

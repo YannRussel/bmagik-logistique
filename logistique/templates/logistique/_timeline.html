@@ -1,0 +1,9 @@
+<ul class="timeline">
+  {% for m in mouvements %}
+  <li>
+    <span class="pt" style="background:{% if m.type == 'entree' %}#2f8f6b{% elif m.type == 'sortie' %}#2f6fdf{% elif m.type == 'retour' %}#e0a24b{% else %}#9b6bd6{% endif %}"></span>
+    <div><strong>{{ m.get_type_display }}</strong><small>{{ m.produit.nom }}{% if m.note %} — {{ m.note }}{% endif %}</small><small>{{ m.date|date:"d/m H:i" }}</small></div>
+    <span class="q {% if m.quantite > 0 %}vert-txt{% else %}rouge-txt{% endif %}">{% if m.quantite > 0 %}+{% endif %}{{ m.quantite }}</span>
+  </li>
+  {% empty %}<li class="muted">Aucun mouvement pour l'instant.</li>{% endfor %}
+</ul>

@@ -1,0 +1,39 @@
+{% extends "logistique/base.html" %}
+{% block title %}Noter mes utilisations{% endblock %}
+{% block icone %}pencil-line{% endblock %}
+{% block h1 %}Noter mes utilisations{% endblock %}
+{% block sous_titre %}{{ site.nom }} — indiquez ce qui a été utilisé, le stock du site se met à jour{% endblock %}
+
+{% block content %}
+{% include "logistique/_choix_site.html" %}
+<form method="post" style="max-width:640px">{% csrf_token %}
+  <input type="hidden" name="site" value="{{ site.pk }}">
+  {% for ss in stock %}
+  <label class="ligne-util {% if focus == ss.produit_id|stringformat:'s' %}focus{% endif %}">
+    <div class="info">
+      <strong>{{ ss.produit.nom }}</strong>
+      <span class="muted">Il reste {{ ss.quantite }} {{ ss.produit.unite }}{% if ss.statut != 'ok' %} · <span class="orange-txt">sous le seuil</span>{% endif %}</span>
+    </div>
+    <input class="qte" type="number" inputmode="numeric" min="0" max="{{ ss.quantite }}" name="qte_{{ ss.produit_id }}" placeholder="0"
+           {% if focus == ss.produit_id|stringformat:'s' %}autofocus{% endif %}>
+  </label>
+  {% empty %}
+  <div class="carte vide">Aucun produit en stock sur ce site. Confirmez d'abord une réception.</div>
+  {% endfor %}
+
+  {% if stock %}
+  <div class="champ" style="margin-top:14px"><label for="note">Note (zone, motif…)</label>
+    <input type="text" name="note" id="note" placeholder="Ex. : nettoyage hall + étage 2"></div>
+  <button class="btn btn-primaire btn-grand" type="submit"><i data-lucide="check-circle-2"></i> Enregistrer</button>
+  {% endif %}
+</form>
+
+{% if dernieres %}
+<div class="carte" style="max-width:640px;margin-top:20px">
+  <div class="carte-tete"><h2><i data-lucide="history"></i> Dernières utilisations</h2></div>
+  <ul class="timeline">
+    {% for u in dernieres %}<li><span class="pt" style="background:#2f6fdf"></span><div><strong>{{ u.produit.nom }}</strong><small>{{ u.date|date:"d/m H:i" }}{% if u.note %} — {{ u.note }}{% endif %}</small></div><span class="q rouge-txt">−{{ u.quantite }}</span></li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+{% endblock %}

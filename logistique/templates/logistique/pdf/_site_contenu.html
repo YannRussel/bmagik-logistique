@@ -1,0 +1,53 @@
+{% load relota %}
+<div class="infos">
+  <div class="bloc"><div class="l">Site</div><div class="v">{{ d.site.nom }}</div><div class="muted">{{ d.site.get_type_site_display }}{% if d.site.zone %} · {{ d.site.zone }}{% endif %}</div></div>
+  <div class="bloc"><div class="l">Sous-contrôleur</div><div class="v">{{ d.site.controleur|nom:"Contrôleur général" }}</div></div>
+  <div class="bloc"><div class="l">Période</div><div class="v">{{ libelle }}</div></div>
+</div>
+<div class="resume">
+  <div class="k"><div class="l">Livraisons</div><div class="v">{{ d.totaux.nb_livraisons }}{% if d.totaux.nb_attente %} <span style="font-size:8pt">({{ d.totaux.nb_attente }} en route)</span>{% endif %}</div></div>
+  <div class="k"><div class="l">Articles reçus</div><div class="v">{{ d.totaux.recu|espace }}</div></div>
+  <div class="k"><div class="l">Articles utilisés</div><div class="v">{{ d.totaux.utilise|espace }}</div></div>
+  <div class="k"><div class="l">Perdu en route</div><div class="v">{{ d.totaux.ecart|espace }}</div></div>
+  {% if avec_prix %}<div class="k"><div class="l">Coût du site (reçu)</div><div class="v">{{ d.totaux.valeur_recue|fcfa }}</div></div>{% endif %}
+</div>
+
+<h2>Par produit</h2>
+<table>
+  <thead><tr><th>Produit</th><th>Unité</th><th class="num">Liste de base</th><th class="num">Demandé</th><th class="num">Envoyé</th><th class="num">En route</th><th class="num">Reçu</th><th class="num">Perdu</th><th class="num">Utilisé</th><th class="num">Stock sur site</th>{% if avec_prix %}<th class="num">Valeur reçue</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for c in d.lignes %}
+  <tr><td class="fort">{{ c.produit.nom }}</td><td>{{ c.produit.unite }}</td><td class="num">{{ c.base|default:"—" }}</td><td class="num">{{ c.demande|default:"" }}</td>
+    <td class="num">{{ c.envoye|default:"" }}</td><td class="num muted">{{ c.en_route|default:"" }}</td><td class="num fort">{{ c.recu|default:"" }}</td><td class="num {% if c.ecart %}moins{% endif %}">{{ c.ecart|default:"" }}</td>
+    <td class="num">{{ c.utilise|default:"" }}</td><td class="num">{{ c.stock }}</td>{% if avec_prix %}<td class="num">{{ c.valeur_recue|espace }}</td>{% endif %}</tr>
+  {% empty %}<tr><td colspan="11" class="muted" style="text-align:center;padding:14px">Aucune activité sur cette période.</td></tr>{% endfor %}
+  {% if d.lignes %}<tr class="total"><td>Total</td><td></td><td class="num">{{ d.totaux.base }}</td><td class="num">{{ d.totaux.demande }}</td><td class="num">{{ d.totaux.envoye }}</td><td class="num">{{ d.totaux.en_route }}</td><td class="num">{{ d.totaux.recu }}</td><td class="num">{{ d.totaux.ecart }}</td><td class="num">{{ d.totaux.utilise }}</td><td class="num">{{ d.totaux.stock }}</td>{% if avec_prix %}<td class="num">{{ d.totaux.valeur_recue|espace }}</td>{% endif %}</tr>{% endif %}
+  </tbody>
+</table>
+
+{% if d.sorties %}
+<h2>Livraisons ({{ d.sorties|length }})</h2>
+<table>
+  <thead><tr><th>N° bon</th><th>Sortie le</th><th>Produits livrés (reçu / envoyé)</th><th>Statut</th><th>Reçu le</th></tr></thead>
+  <tbody>{% for s in d.sorties %}<tr><td class="fort">{{ s.numero }}</td><td>{{ s.date_sortie|date:"d/m/Y" }}</td>
+    <td>{% for l in s.lignes.all %}{{ l.produit.nom }} {% if l.quantite_recue is None %}×{{ l.quantite_envoyee }}{% else %}{{ l.quantite_recue }}/{{ l.quantite_envoyee }}{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</td>
+    <td>{{ s.get_statut_display }}</td><td>{{ s.date_reception|date:"d/m/Y"|default:"—" }}</td></tr>{% endfor %}</tbody>
+</table>
+{% endif %}
+
+{% if avec_detail and d.utilisations %}
+<h2>Utilisations notées ({{ d.utilisations|length }})</h2>
+<table>
+  <thead><tr><th>Date</th><th>Produit</th><th class="num">Quantité</th><th>Noté par</th><th>Note</th></tr></thead>
+  <tbody>{% for u in d.utilisations %}<tr><td>{{ u.date|date:"d/m/Y H:i" }}</td><td>{{ u.produit.nom }}</td><td class="num">{{ u.quantite }}</td><td class="muted">{{ u.controleur|nom:"" }}</td><td>{{ u.note }}</td></tr>{% endfor %}</tbody>
+</table>
+{% endif %}
+
+{% if d.demandes %}
+<h2>Demandes ({{ d.demandes|length }})</h2>
+<table>
+  <thead><tr><th>N°</th><th>Date</th><th>Type</th><th>Produits</th><th>Statut</th></tr></thead>
+  <tbody>{% for dm in d.demandes %}<tr><td class="fort">{{ dm.numero }}</td><td>{{ dm.cree_le|date:"d/m/Y" }}</td><td>{{ dm.get_type_display }}</td>
+    <td>{% for l in dm.lignes.all %}{{ l.produit.nom }} ×{{ l.quantite }}{% if not forloop.last %} · {% endif %}{% endfor %}</td><td>{{ dm.get_statut_display }}</td></tr>{% endfor %}</tbody>
+</table>
+{% endif %}

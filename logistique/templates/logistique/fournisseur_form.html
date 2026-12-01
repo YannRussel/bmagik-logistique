@@ -1,0 +1,16 @@
+{% extends "logistique/base.html" %}
+{% block title %}{% if fournisseur %}Modifier le fournisseur{% else %}Nouveau fournisseur{% endif %}{% endblock %}
+{% block icone %}building{% endblock %}
+{% block h1 %}{% if fournisseur %}Modifier « {{ fournisseur.nom }} »{% else %}Nouveau fournisseur{% endif %}{% endblock %}
+{% block sous_titre %}Coordonnées et informations administratives{% endblock %}
+{% block content %}
+<div class="carte" style="max-width:640px">
+  <form method="post">{% csrf_token %}
+    {% include "logistique/_champs.html" %}
+    <div class="barre-actions">
+      <button class="btn btn-primaire" type="submit"><i data-lucide="check"></i> Enregistrer</button>
+      <a class="btn" href="{% if fournisseur %}{% url 'fournisseur_detail' fournisseur.pk %}{% else %}{% url 'fournisseur_list' %}{% endif %}">Annuler</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

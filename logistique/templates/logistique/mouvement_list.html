@@ -1,0 +1,45 @@
+{% extends "logistique/base.html" %}{% load relota %}
+{% block title %}Mouvements{% endblock %}
+{% block icone %}arrow-left-right{% endblock %}
+{% block h1 %}Mouvements de stock{% endblock %}
+{% block sous_titre %}Tout ce qui entre et sort du dépôt central{% endblock %}
+{% block content %}
+<div class="carte" style="margin-bottom:16px">
+  <form method="get" class="filtres-mvt">
+    <div class="champ"><label>Période</label>
+      <select name="periode" onchange="this.form.du.value='';this.form.au.value='';this.form.submit()">
+        {% for code, lib in periodes %}<option value="{{ code }}" {% if code == periode %}selected{% endif %}>{{ lib }}</option>{% endfor %}
+        {% if periode == 'perso' %}<option value="" selected>Dates choisies</option>{% endif %}
+      </select></div>
+    <div class="champ"><label>Du</label><input type="date" name="du" value="{{ du }}"></div>
+    <div class="champ"><label>Au</label><input type="date" name="au" value="{{ au }}"></div>
+    <div class="champ"><label>Type</label>
+      <select name="type"><option value="">Tous</option>
+        {% for code, nom in types %}<option value="{{ code }}" {% if type == code %}selected{% endif %}>{{ nom }}</option>{% endfor %}</select></div>
+    <div class="champ"><label>Article</label>
+      <select name="produit"><option value="">Tous les articles</option>
+        {% for p in produits %}<option value="{{ p.pk }}" {% if produit_id == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.nom }}</option>{% endfor %}</select></div>
+    <div class="champ"><label>Site livré</label>
+      <select name="site"><option value="">Tous</option>
+        {% for st in sites %}<option value="{{ st.pk }}" {% if site_id == st.pk|stringformat:"s" %}selected{% endif %}>{{ st.nom }}</option>{% endfor %}</select></div>
+    <div class="champ"><label>&nbsp;</label><button class="btn btn-primaire" type="submit"><i data-lucide="filter"></i> Filtrer</button></div>
+  </form>
+  <div class="barre-actions" style="margin:6px 0 0">
+    <span class="muted">{{ nb_total }} mouvement{{ nb_total|pluralize }} · {{ periode_libelle }}</span>
+    <span class="espace"></span>
+    <a class="btn" href="{% url 'mouvement_export' 'pdf' %}?{{ query }}" target="_blank"><i data-lucide="file-text"></i> PDF</a>
+    <a class="btn" href="{% url 'mouvement_export' 'xlsx' %}?{{ query }}"><i data-lucide="file-spreadsheet"></i> Excel</a>
+  </div>
+</div>
+<div class="carte"><div class="table-wrap"><table>
+  <tr><th>Date</th><th>Article</th><th>Type</th><th class="num">Qté</th><th class="num">Stock après</th><th>Détail</th><th>Par</th></tr>
+  {% for m in mouvements %}
+  <tr><td>{{ m.date|date:"d/m/Y H:i" }}</td><td><a href="{% url 'produit_detail' m.produit.pk %}">{{ m.produit.nom }}</a></td>
+    <td>{{ m.get_type_display }}</td>
+    <td class="num {% if m.quantite > 0 %}vert-txt{% else %}rouge-txt{% endif %}">{% if m.quantite > 0 %}+{% endif %}{{ m.quantite }}</td>
+    <td class="num">{{ m.stock_apres }}</td>
+    <td>{% if m.sortie %}<a href="{% url 'sortie_detail' m.sortie.pk %}">{{ m.note }}</a>{% elif m.entree_id %}<a href="{% url 'entree_detail' m.entree_id %}">{{ m.note }}</a>{% else %}{{ m.note }}{% endif %}</td>
+    <td class="muted">{{ m.utilisateur|nom:"—" }}</td></tr>
+  {% empty %}<tr><td colspan="7" class="vide">Aucun mouvement sur cette période.</td></tr>{% endfor %}
+</table></div></div>
+{% endblock %}
