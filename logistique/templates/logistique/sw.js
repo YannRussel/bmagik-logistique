@@ -1,4 +1,4 @@
-{% load static %}// Relota Logistique — service worker
+{% load static %}// Bmagik — service worker
 // Reçoit les notifications même quand l'application est fermée.
 
 const ICONE = "{% static 'logistique/icones/icone-192.png' %}";
@@ -10,7 +10,7 @@ self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim(
 self.addEventListener("push", (event) => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch (e) { d = { body: event.data && event.data.text() }; }
-  const titre = d.title || "Relota Logistique";
+  const titre = d.title || "Bmagik";
   event.waitUntil(self.registration.showNotification(titre, {
     body: d.body || "",
     icon: ICONE,

@@ -59,7 +59,7 @@ def generer_modele():
         c.fill = oblig_fill if obligatoire else entete_fill
         c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
         c.border = bordure
-        c.comment = Comment(aide, "Relota Logistique")
+        c.comment = Comment(aide, "Bmagik")
         ws.column_dimensions[c.column_letter].width = largeur
     ws.row_dimensions[1].height = 34
 
@@ -72,7 +72,7 @@ def generer_modele():
         if i >= 5:
             c.number_format = "#,##0"
     ws.cell(row=2, column=1).comment = Comment(
-        "Ligne d'exemple : elle est ignorée à l'import. Commencez à remplir à la ligne 3.", "Relota Logistique")
+        "Ligne d'exemple : elle est ignorée à l'import. Commencez à remplir à la ligne 3.", "Bmagik")
 
     # Zone de saisie
     normal = Font(name=POLICE, size=11)
@@ -117,7 +117,7 @@ def generer_modele():
     aide = wb.create_sheet("Mode d'emploi")
     aide.column_dimensions["A"].width = 26
     aide.column_dimensions["B"].width = 90
-    titre = aide.cell(row=1, column=1, value="Relota Logistique — import des produits")
+    titre = aide.cell(row=1, column=1, value="Bmagik — import des produits")
     titre.font = Font(name=POLICE, bold=True, size=14, color=BLEU)
     lignes = [
         ("Où remplir", "Onglet « Produits », à partir de la ligne 3 (cellules jaunes). Une ligne = un produit."),
@@ -315,7 +315,7 @@ def generer_modele_dotations():
         c.fill = PatternFill("solid", fgColor="1A56A6")
         c.alignment = Alignment(horizontal="center", vertical="center")
         c.border = bordure
-        c.comment = Comment(aide, "Relota Logistique")
+        c.comment = Comment(aide, "Bmagik")
         ws.column_dimensions[c.column_letter].width = largeur
     ws.row_dimensions[1].height = 26
 
@@ -324,7 +324,7 @@ def generer_modele_dotations():
         c = ws.cell(row=2, column=i, value=v)
         c.font = gris
         c.border = bordure
-    ws.cell(row=2, column=1).comment = Comment("Ligne d'exemple, ignorée à l'import.", "Relota Logistique")
+    ws.cell(row=2, column=1).comment = Comment("Ligne d'exemple, ignorée à l'import.", "Bmagik")
 
     # Listes déroulantes (onglet caché)
     listes = wb.create_sheet("Listes")
@@ -371,7 +371,7 @@ def generer_modele_dotations():
     aide = wb.create_sheet("Mode d'emploi", 1)
     aide.column_dimensions["A"].width = 24
     aide.column_dimensions["B"].width = 90
-    aide.cell(row=1, column=1, value="Relota — liste de base des sites").font = Font(name=POLICE, bold=True, size=14, color=BLEU)
+    aide.cell(row=1, column=1, value="Bmagik — liste de base des sites").font = Font(name=POLICE, bold=True, size=14, color=BLEU)
     for rr, (a, b) in enumerate([
         ("À quoi ça sert", "Pour chaque site : les produits et quantités livrés normalement chaque mois. "
                            "Ils pré-remplissent la demande d'approvisionnement du mois."),

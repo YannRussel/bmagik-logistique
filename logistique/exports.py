@@ -60,7 +60,7 @@ def feuille(wb, titre, sous_titre, colonnes, premiere=False):
     """colonnes : [(en-tête, largeur, format)] ; retourne (ws, n° de la première ligne de données)."""
     ws = wb.active if premiere else wb.create_sheet()
     ws.title = titre[:31]
-    ws.cell(row=1, column=1, value=f"Relota Logistique — {titre}").font = Font(name=POLICE, bold=True, size=14, color=BLEU)
+    ws.cell(row=1, column=1, value=f"Bmagik — {titre}").font = Font(name=POLICE, bold=True, size=14, color=BLEU)
     ws.cell(row=2, column=1, value=sous_titre).font = Font(name=POLICE, italic=True, color="5B667A")
     fin = Side(style="thin", color="C9D4E5")
     for i, (t, w, _) in enumerate(colonnes, start=1):

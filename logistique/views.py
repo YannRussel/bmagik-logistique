@@ -444,7 +444,7 @@ def modele_excel(request):
         generer_modele(),
         content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
-    response["Content-Disposition"] = 'attachment; filename="Relota_modele_import_produits.xlsx"'
+    response["Content-Disposition"] = 'attachment; filename="Bmagik_modele_import_produits.xlsx"'
     return response
 
 
@@ -473,7 +473,7 @@ def modele_dotations(request):
         generer_modele_dotations(),
         content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
-    response["Content-Disposition"] = 'attachment; filename="Relota_liste_de_base_sites.xlsx"'
+    response["Content-Disposition"] = 'attachment; filename="Bmagik_liste_de_base_sites.xlsx"'
     return response
 
 
@@ -520,7 +520,7 @@ def mouvement_export(request, fmt):
     libelle = f"Période : {f['periode_libelle']}"
     suffixe = timezone.localdate().strftime("%Y-%m-%d")
     if fmt == "xlsx":
-        return exports.excel_response(exports.excel_mouvements(mouvements, libelle), f"Relota_mouvements_{suffixe}.xlsx")
+        return exports.excel_response(exports.excel_mouvements(mouvements, libelle), f"Bmagik_mouvements_{suffixe}.xlsx")
     resume = {}
     for m in mouvements:
         d = resume.setdefault(m.produit_id, {"p": m.produit, "entree": 0, "sortie": 0, "ajustement": 0, "retour": 0})
@@ -537,7 +537,7 @@ def mouvement_export(request, fmt):
         "total_sorties": -sum(m.quantite for m in mouvements if m.type == MouvementStock.SORTIE),
         "total_ajust": sum(m.quantite for m in mouvements if m.type in (MouvementStock.AJUSTEMENT, MouvementStock.RETOUR)),
         "resume": sorted(resume.values(), key=lambda d: d["p"].nom) if len(resume) > 1 else [],
-    }, f"Relota_mouvements_{suffixe}.pdf", request)
+    }, f"Bmagik_mouvements_{suffixe}.pdf", request)
 
 
 @role_requis(*GESTION)
@@ -546,12 +546,12 @@ def stock_export(request, fmt):
     avec_prix = role_de(request.user) == SUPER_ADMIN
     suffixe = timezone.localdate().strftime("%Y-%m-%d")
     if fmt == "xlsx":
-        return exports.excel_response(exports.excel_stock(produits, avec_prix), f"Relota_etat_stock_{suffixe}.xlsx")
+        return exports.excel_response(exports.excel_stock(produits, avec_prix), f"Bmagik_etat_stock_{suffixe}.xlsx")
     return exports.pdf_response("logistique/pdf/stock.html", {
         "produits": produits, "avec_prix": avec_prix,
         "total_stock": sum(p.stock for p in produits), "valeur": sum(p.valeur_stock for p in produits),
         "nb_alertes": sum(1 for p in produits if p.statut != "ok"),
-    }, f"Relota_etat_stock_{suffixe}.pdf", request)
+    }, f"Bmagik_etat_stock_{suffixe}.pdf", request)
 
 
 def _periode_rapport(request):
@@ -577,10 +577,10 @@ def site_rapport(request, pk, fmt):
     avec_prix = role == SUPER_ADMIN
     nom = "".join(c if c.isalnum() else "_" for c in site.nom)
     if fmt == "xlsx":
-        return exports.excel_response(excel_site(d, libelle, avec_prix), f"Relota_{nom}_{suffixe}.xlsx")
+        return exports.excel_response(excel_site(d, libelle, avec_prix), f"Bmagik_{nom}_{suffixe}.xlsx")
     return exports.pdf_response("logistique/pdf/site.html", {
         "d": d, "libelle": libelle, "avec_prix": avec_prix, "avec_detail": True,
-    }, f"Relota_{nom}_{suffixe}.pdf", request)
+    }, f"Bmagik_{nom}_{suffixe}.pdf", request)
 
 
 @login_required
@@ -594,10 +594,10 @@ def sites_rapport(request, fmt):
     rapports = [donnees_site(s, **kw) for s in sites]
     avec_prix = role == SUPER_ADMIN
     if fmt == "xlsx":
-        return exports.excel_response(excel_sites(rapports, libelle, avec_prix), f"Relota_par_site_{suffixe}.xlsx")
+        return exports.excel_response(excel_sites(rapports, libelle, avec_prix), f"Bmagik_par_site_{suffixe}.xlsx")
     return exports.pdf_response("logistique/pdf/sites.html", {
         "rapports": rapports, "libelle": libelle, "avec_prix": avec_prix, "avec_detail": False,
-    }, f"Relota_par_site_{suffixe}.pdf", request)
+    }, f"Bmagik_par_site_{suffixe}.pdf", request)
 
 
 @login_required
@@ -1141,7 +1141,7 @@ def rapport_export(request):
     code, libelle, debut, fin = lire_periode(request)
     detail = request.GET.get("detail") == "1"
     response = HttpResponse(content_type="text/csv; charset=utf-8")
-    response["Content-Disposition"] = f'attachment; filename="relota_cout_par_site_{code}.csv"'
+    response["Content-Disposition"] = f'attachment; filename="bmagik_cout_par_site_{code}.csv"'
     response.write("﻿")  # pour qu'Excel lise bien les accents
     w = csv.writer(response, delimiter=";")
     w.writerow([f"Période : {libelle}"])
@@ -1169,9 +1169,9 @@ def rapport_export(request):
 def manifest(request):
     from django.templatetags.static import static
     return JsonResponse({
-        "name": "Relota Logistique",
-        "short_name": "Relota",
-        "description": "Stocks, livraisons et sites — Établissement Raïna Elota",
+        "name": "Bmagik",
+        "short_name": "Bmagik",
+        "description": "Stocks, livraisons et sites",
         "start_url": "/",
         "scope": "/",
         "display": "standalone",
@@ -1247,7 +1247,7 @@ def push_desabonner(request):
 @login_required
 @require_POST
 def push_test(request):
-    n = notif.envoyer([request.user.pk], "🔔 Test Relota", "Les alertes arrivent bien sur cet appareil.",
+    n = notif.envoyer([request.user.pk], "🔔 Test Bmagik", "Les alertes arrivent bien sur cet appareil.",
                       url="/notifications/", tag="test", attendre=True)
     if request.headers.get("Accept", "").startswith("application/json"):
         return JsonResponse({"ok": n > 0, "appareils": n})
@@ -1424,7 +1424,7 @@ def appro_mois_pdf(request):
     return exports.pdf_response("logistique/pdf/mois.html", {
         "libelle": libelle_mois(mois), "lignes": lignes, "totaux": totaux, "sorties": sorties,
         "avec_prix": role_de(request.user) == SUPER_ADMIN,
-    }, f"Relota_approvisionnements_{mois:%Y-%m}.pdf", request)
+    }, f"Bmagik_approvisionnements_{mois:%Y-%m}.pdf", request)
 
 
 @role_requis(SUPER_ADMIN, Profil.MAGASINIER, CONTROLEUR_GENERAL)
@@ -1432,7 +1432,7 @@ def appro_mois_excel(request):
     mois = _lire_mois(request.GET.get("mois"), premier_du_mois())
     contenu = generer_excel_mois(mois, avec_prix=role_de(request.user) == SUPER_ADMIN)
     response = HttpResponse(contenu, content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-    response["Content-Disposition"] = f'attachment; filename="Relota_approvisionnements_{mois:%Y-%m}.xlsx"'
+    response["Content-Disposition"] = f'attachment; filename="Bmagik_approvisionnements_{mois:%Y-%m}.xlsx"'
     return response
 
 # ── Budget de dotation : combien prévoir chaque mois, site par site ─────────
@@ -1476,7 +1476,7 @@ def budget_dotation(request):
 
     if request.GET.get("export") == "xlsx":
         return exports.excel_response(exports.excel_budget_dotation(libelle_mois(mois), lignes, colonnes, matrice),
-                                      f"Relota_budget_dotation_{mois:%Y-%m}.xlsx")
+                                      f"Bmagik_budget_dotation_{mois:%Y-%m}.xlsx")
 
     return render(request, "logistique/budget_dotation.html", {
         "page": "sites", "mois": mois, "libelle": libelle_mois(mois),

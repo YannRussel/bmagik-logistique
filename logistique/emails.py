@@ -63,7 +63,7 @@ def envoyer_email_reception(sortie_id):
 
         lien = settings.SITE_URL.rstrip("/") + reverse("sortie_detail", args=[sortie.pk])
         statut = "complète" if sortie.statut == Sortie.RECUE else "partielle"
-        sujet = f"[Relota] Réception {statut} — {sortie.site.nom} ({sortie.numero})"
+        sujet = f"[Bmagik] Réception {statut} — {sortie.site.nom} ({sortie.numero})"
         base = {"sortie": sortie, "lignes": sortie.lignes.all(), "lien": lien}
 
         _envoyer(sujet, {**base, "avec_prix": True}, admins)
@@ -80,7 +80,7 @@ def envoyer_email_signalement(signalement_id):
         sig = Signalement.objects.select_related("site", "produit", "cree_par").get(pk=signalement_id)
         lien = settings.SITE_URL.rstrip("/") + reverse("signalement_list")
         quoi = sig.produit.nom if sig.produit else "produits"
-        sujet = f"[Relota] {sig.get_type_display()} — {sig.site.nom} ({quoi})"
+        sujet = f"[Bmagik] {sig.get_type_display()} — {sig.site.nom} ({quoi})"
         _envoyer(sujet, {"sig": sig, "lien": lien}, _emails_gestion(), modele="signalement")
         logger.info("Email de signalement envoyé (%s)", sig.pk)
     except Exception:

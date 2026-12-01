@@ -123,7 +123,7 @@ def generer_excel_mois(mois, avec_prix=False, sites=None):
     # 1. Récapitulatif par site
     ws = wb.active
     ws.title = "Récapitulatif"
-    _titre(ws, f"Relota Logistique — approvisionnements de {lib}",
+    _titre(ws, f"Bmagik — approvisionnements de {lib}",
            "Toutes les livraisons du mois sont comptées, même s'il y en a eu plusieurs pour un site.")
     titres = ["Site", "Sous-contrôleur", "Demandes", "Livraisons", "Liste de base (articles)", "Demandé",
               "Envoyé", "En route (non confirmé)", "Reçu", "Perdu en route", "Reçu − liste de base"]

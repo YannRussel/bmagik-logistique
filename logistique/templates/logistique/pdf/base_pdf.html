@@ -2,7 +2,7 @@
 <html lang="fr"><head><meta charset="utf-8"><title>{% block titre %}{% endblock %}</title>
 <style>
   @page { size: A4 {% block orientation %}portrait{% endblock %}; margin: 16mm 13mm 18mm;
-    @bottom-left { content: "Relota Logistique — Établissement Raïna Elota · {{ genere_le|date:'d/m/Y H:i' }}"; font: 7.5pt "DejaVu Sans", sans-serif; color: #7a8390; }
+    @bottom-left { content: "Bmagik · {{ genere_le|date:'d/m/Y H:i' }}"; font: 7.5pt "DejaVu Sans", sans-serif; color: #7a8390; }
     @bottom-right { content: "Page " counter(page) " / " counter(pages); font: 7.5pt "DejaVu Sans", sans-serif; color: #7a8390; } }
   * { box-sizing: border-box; }
   body { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 9pt; color: #14203a; margin: 0; }
@@ -43,7 +43,7 @@
 </style></head>
 <body>
   <div class="entete">
-    <div class="marque">{% if logo %}<img src="{{ logo }}">{% endif %}<div><div class="n">RELOTA LOGISTIQUE</div><div class="s">Établissement Raïna Elota</div></div></div>
+    <div class="marque">{% if logo %}<img src="{{ logo }}">{% endif %}<div><div class="n">BMAGIK</div><div class="s">Logistique</div></div></div>
     <div class="doc"><h1>{% block h1 %}{% endblock %}</h1>{% block entete_doc %}{% endblock %}</div>
   </div>
   {% block contenu %}{% endblock %}

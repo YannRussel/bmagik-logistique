@@ -1,5 +1,5 @@
 """
-Paramètres du projet Relota Logistique — Établissement Raïna Elota.
+Paramètres du projet Bmagik.
 
 Les valeurs sensibles se règlent par variables d'environnement (voir README.md).
 """
@@ -140,7 +140,7 @@ if EMAIL_HOST:
 else:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
-DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Relota Logistique <noreply@relota-logistique.com>")
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Bmagik <noreply@relota-logistique.com>")
 
 # Adresse publique de l'application (pour les liens dans les emails)
 SITE_URL = os.environ.get(

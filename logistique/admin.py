@@ -10,7 +10,7 @@ User = get_user_model()
 class ProfilInline(admin.StackedInline):
     model = Profil
     can_delete = False
-    verbose_name_plural = "Rôle dans Relota Logistique"
+    verbose_name_plural = "Rôle dans Bmagik"
 
 
 admin.site.unregister(User)

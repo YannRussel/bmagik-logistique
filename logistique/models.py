@@ -1,5 +1,5 @@
 """
-Modèles Relota Logistique.
+Modèles Bmagik.
 
 Logique métier :
   1. Le magasinier fait une SORTIE du stock central vers un SITE (le stock central baisse tout de suite).
