@@ -1,0 +1,29 @@
+{% extends "logistique/pdf/base_pdf.html" %}{% load relota %}
+{% block titre %}Bon de livraison {{ vente.numero }}{% endblock %}
+{% block h1 %}Bon de livraison{% endblock %}
+{% block entete_doc %}<div class="num">{{ vente.numero }}</div><div class="sous">Vente du {{ vente.date_vente|date:"d/m/Y H:i" }}</div>{% endblock %}
+{% block contenu %}
+<div class="infos">
+  <div class="bloc"><div class="l">Client</div><div class="v">{{ vente.nom_client_display }}</div>
+    <div class="muted">{% if vente.client_telephone %}Tél : {{ vente.client_telephone }}{% endif %}</div></div>
+  <div class="bloc"><div class="l">Adresse de livraison</div><div class="v">{{ vente.adresse_livraison|default:vente.adresse_client|default:"—" }}</div></div>
+  <div class="bloc"><div class="l">Articles</div><div class="v">{{ nb_articles }}</div></div>
+</div>
+<table>
+  <thead><tr><th>Réf.</th><th>Produit</th><th>Unité</th><th class="num">Quantité</th><th>Observation</th></tr></thead>
+  <tbody>
+  {% for l in lignes %}
+  <tr><td class="muted">{{ l.reference }}</td><td class="fort">{{ l.nom }}{% if l.kit %} <span class="muted">(kit {{ l.kit }})</span>{% endif %}</td><td>{{ l.unite }}</td>
+    <td class="num fort">{{ l.quantite }}</td><td>{% if l.en_attente %}<span class="moins">À livrer plus tard</span>{% endif %}</td></tr>
+  {% endfor %}
+  <tr class="total"><td></td><td>Total</td><td></td><td class="num">{{ nb_articles }}</td><td></td></tr>
+  </tbody>
+</table>
+{% if vente.note %}<div class="note"><strong>Note :</strong> {{ vente.note }}</div>{% endif %}
+<p class="muted" style="margin-top:8px">Document de livraison sans valeur de facture.</p>
+<div class="signatures">
+  <div class="sig"><strong>Magasin</strong>{{ vente.vendeur|nom:"" }}</div>
+  <div class="sig"><strong>Livreur</strong>Nom et signature</div>
+  <div class="sig"><strong>Reçu par le client</strong>Nom, date et signature</div>
+</div>
+{% endblock %}

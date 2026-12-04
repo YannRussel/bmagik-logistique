@@ -1,7 +1,7 @@
 """
 Approvisionnements d'un mois : données de la page et fichier Excel.
 
-Toutes les livraisons rattachées au mois sont comptées (un site peut être approvisionné plusieurs
+Toutes les livraisons rattachées au mois sont comptées (un client peut être approvisionné plusieurs
 fois dans le mois : chaque livraison apparaît dans l'onglet « Livraisons »).
 """
 import io
@@ -124,8 +124,8 @@ def generer_excel_mois(mois, avec_prix=False, sites=None):
     ws = wb.active
     ws.title = "Récapitulatif"
     _titre(ws, f"Bmagik — approvisionnements de {lib}",
-           "Toutes les livraisons du mois sont comptées, même s'il y en a eu plusieurs pour un site.")
-    titres = ["Site", "Sous-contrôleur", "Demandes", "Livraisons", "Liste de base (articles)", "Demandé",
+           "Toutes les livraisons du mois sont comptées, même s'il y en a eu plusieurs pour un client.")
+    titres = ["Client", "Sous-contrôleur", "Demandes", "Livraisons", "Liste de base (articles)", "Demandé",
               "Envoyé", "En route (non confirmé)", "Reçu", "Perdu en route", "Reçu − liste de base"]
     largeurs = [28, 22, 11, 11, 15, 11, 11, 13, 11, 13, 15]
     if avec_prix:
@@ -147,9 +147,9 @@ def generer_excel_mois(mois, avec_prix=False, sites=None):
         _ligne(ws, r, tot, {i: N for i in range(3, len(tot) + 1)}, gras=True, fond="E5EEFB")
 
     # 2. Détail par site et produit
-    ws = wb.create_sheet("Par site et produit")
-    _titre(ws, f"Détail par site et par produit — {lib}", "Liste de base = ce qu'on livre normalement chaque mois.")
-    titres = ["Site", "Produit", "Unité", "Liste de base", "Demandé", "Envoyé", "Reçu", "Reçu − liste de base"]
+    ws = wb.create_sheet("Par client et produit")
+    _titre(ws, f"Détail par client et par produit — {lib}", "Liste de base = ce qu'on livre normalement chaque mois.")
+    titres = ["Client", "Produit", "Unité", "Liste de base", "Demandé", "Envoyé", "Reçu", "Reçu − liste de base"]
     largeurs = [26, 30, 11, 13, 11, 11, 11, 15]
     if avec_prix:
         titres += ["Prix unitaire (FCFA)", "Valeur reçue (FCFA)", "Budget liste de base (FCFA)"]
@@ -170,7 +170,7 @@ def generer_excel_mois(mois, avec_prix=False, sites=None):
     # 3. Chaque livraison (plusieurs par mois possibles)
     ws = wb.create_sheet("Livraisons")
     _titre(ws, f"Livraisons rattachées à {lib}", "Une ligne par produit livré.")
-    _entete(ws, ["Date de sortie", "N° bon", "Site", "Demande", "Produit", "Envoyé", "Reçu", "Statut", "Date de réception"],
+    _entete(ws, ["Date de sortie", "N° bon", "Client", "Demande", "Produit", "Envoyé", "Reçu", "Statut", "Date de réception"],
             [16, 15, 26, 15, 30, 10, 10, 20, 17])
     r = 4
     for s in sorties:
@@ -186,7 +186,7 @@ def generer_excel_mois(mois, avec_prix=False, sites=None):
     # 4. Demandes des contrôleurs
     ws = wb.create_sheet("Demandes")
     _titre(ws, f"Demandes d'approvisionnement pour {lib}", "Une ligne par produit demandé.")
-    _entete(ws, ["Date", "N° demande", "Site", "Type", "Statut", "Demandé par", "Produit", "Quantité"],
+    _entete(ws, ["Date", "N° demande", "Client", "Type", "Statut", "Demandé par", "Produit", "Quantité"],
             [16, 15, 26, 24, 12, 22, 30, 10])
     r = 4
     for d in demandes:

@@ -46,14 +46,14 @@
     <div class="carte-tete"><h2><i data-lucide="list-checks"></i> Vous serez prévenu quand…</h2></div>
     <ul class="timeline">
       {% if peut_gerer %}
-      <li><span class="pt" style="background:var(--rouge)"></span><div><strong>Un contrôleur signale un manque</strong><small>avec le site, le produit et son message</small></div></li>
-      <li><span class="pt" style="background:var(--orange)"></span><div><strong>Le stock d'un site passe sous son seuil</strong><small>signalement automatique</small></div></li>
+      <li><span class="pt" style="background:var(--rouge)"></span><div><strong>Un contrôleur signale un manque</strong><small>avec le client, le produit et son message</small></div></li>
+      <li><span class="pt" style="background:var(--orange)"></span><div><strong>Le stock d'un client passe sous son seuil</strong><small>signalement automatique</small></div></li>
       <li><span class="pt" style="background:var(--rouge)"></span><div><strong>Le stock du magasin devient bas ou critique</strong><small>après une sortie ou un inventaire</small></div></li>
       <li><span class="pt" style="background:var(--orange)"></span><div><strong>Une réception est incomplète</strong><small>produits manquants à l'arrivée</small></div></li>
       <li><span class="pt" style="background:var(--ok)"></span><div><strong>Une réception est confirmée</strong><small>le contrôleur a validé</small></div></li>
       {% endif %}
       {% if est_controleur %}
-      <li><span class="pt" style="background:var(--brand-500)"></span><div><strong>Une livraison part vers votre site</strong><small>pour la confirmer à l'arrivée</small></div></li>
+      <li><span class="pt" style="background:var(--brand-500)"></span><div><strong>Une livraison part vers chez vous</strong><small>pour la confirmer à l'arrivée</small></div></li>
       <li><span class="pt" style="background:var(--orange)"></span><div><strong>Une livraison est annulée</strong></div></li>
       {% endif %}
     </ul>

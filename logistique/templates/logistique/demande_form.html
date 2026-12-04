@@ -8,7 +8,7 @@
 <form method="post" id="form-demande" style="max-width:760px">{% csrf_token %}
   <div class="carte" style="margin-bottom:16px">
     <div class="grille g-2" style="margin-bottom:0">
-      <div class="champ"><label for="site">Site</label>
+      <div class="champ"><label for="site">Client</label>
         <select name="site" id="site" {% if sites|length == 1 %}style="pointer-events:none;background:var(--brand-50)"{% endif %}>
           {% for s in sites %}<option value="{{ s.pk }}" {% if s.pk == site.pk %}selected{% endif %}>{{ s.nom }}</option>{% endfor %}
         </select></div>
@@ -30,7 +30,7 @@
 
   {% if deja %}
   <div class="msg msg-warning"><i data-lucide="info"></i>
-    <span>Une demande du mois existe déjà pour ce site ({{ deja.numero }}, {{ deja.get_statut_display|lower }}).
+    <span>Une demande du mois existe déjà pour ce client ({{ deja.numero }}, {{ deja.get_statut_display|lower }}).
     Vous pouvez quand même en faire une autre : elle sera notée dans le même mois. Pour un besoin en plus, choisissez plutôt « Complément / urgence ».</span></div>
   {% endif %}
 
@@ -81,7 +81,7 @@
     const surSite = (D.stock_site[siteSel.value] || {})[p];
     const dot = base().find(d => String(d.produit) === p);
     i.textContent = [dot ? 'Liste de base : ' + dot.quantite + '/mois' : 'Hors liste de base',
-                     surSite !== undefined ? 'Reste sur site : ' + surSite : ''].filter(Boolean).join(' · ');
+                     surSite !== undefined ? 'Reste chez le client : ' + surSite : ''].filter(Boolean).join(' · ');
   }
   function total() {
     let n = 0, l = 0;
@@ -109,8 +109,8 @@
   function majAide() {
     const mens = typeCourant() === 'mensuelle';
     document.getElementById('aide-type').textContent = mens
-      ? (base().length ? 'Pré-rempli avec la liste de base du site : ajustez les quantités, retirez ou ajoutez des produits.'
-                       : "Ce site n'a pas encore de liste de base : ajoutez les produits un par un.")
+      ? (base().length ? 'Pré-rempli avec la liste de base du client : ajustez les quantités, retirez ou ajoutez des produits.'
+                       : "Ce client n'a pas encore de liste de base : ajoutez les produits un par un.")
       : 'Pour un besoin en plus dans le mois : ajoutez seulement les produits qui manquent.';
     document.getElementById('charger-base').style.display = mens && base().length ? '' : 'none';
     typeRadios.forEach(r => r.parentElement.classList.toggle('actif', r.checked));

@@ -1,0 +1,110 @@
+{% load relota %}{# Facture ou proforma : même document à l'écran et en PDF. doc = la vente ou la proforma. #}
+<style>
+  .fdoc { font-family: "Plus Jakarta Sans", "DejaVu Sans", Arial, sans-serif; color: #1d2340; font-size: 13px; }
+  .fdoc .tete { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; padding-bottom: 16px; border-bottom: 3px solid #5a44c8; }
+  .fdoc .tete img { width: 150px; height: auto; }
+  .fdoc .coord { font-size: 11.5px; color: #5b6078; margin-top: 6px; line-height: 1.5; }
+  .fdoc .titre-doc { text-align: right; }
+  .fdoc .titre-doc h1 { margin: 0; font-size: 30px; letter-spacing: 3px; color: #5a44c8; }
+  .fdoc .titre-doc .meta { font-size: 12px; margin-top: 6px; line-height: 1.6; }
+  .fdoc .blocs { display: flex; gap: 14px; margin: 18px 0 12px; }
+  .fdoc .bloc { flex: 1; border: 1px solid #e3e2f3; border-radius: 10px; padding: 10px 12px; }
+  .fdoc .bloc .l { font-size: 10.5px; text-transform: uppercase; letter-spacing: .6px; color: #8a8fa8; font-weight: 700; }
+  .fdoc .bloc .v { font-weight: 700; margin-top: 3px; font-size: 14px; }
+  .fdoc .bloc .s { font-size: 12px; color: #5b6078; margin-top: 2px; }
+  .fdoc .etat { display: inline-block; padding: 5px 14px; border-radius: 99px; font-weight: 800; letter-spacing: 1px; font-size: 12px; color: #fff; }
+  .fdoc .etat.paye { background: #1f8a55; } .fdoc .etat.non_paye, .fdoc .etat.annulee { background: #c23b3b; } .fdoc .etat.avance { background: #d48b16; }
+  .fdoc .etat.proforma { background: #5a44c8; }
+  .fdoc table.lignes { width: 100%; border-collapse: collapse; margin-top: 12px; }
+  .fdoc table.lignes th { background: #5a44c8; color: #fff; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; padding: 8px 10px; text-align: left; }
+  .fdoc table.lignes td { padding: 8px 10px; border-bottom: 1px solid #ecebf6; vertical-align: top; }
+  .fdoc table.lignes tbody tr:nth-child(even) td { background: #f8f7fd; }
+  .fdoc .d { text-align: right; white-space: nowrap; } .fdoc .c { text-align: center; }
+  .fdoc .petit { font-size: 11px; color: #8a8fa8; }
+  .fdoc .kit { display: inline-block; font-size: 10px; font-weight: 800; background: #ede9fb; color: #4a35b8; border-radius: 5px; padding: 1px 6px; margin-left: 4px; }
+  .fdoc .bas { display: flex; justify-content: space-between; gap: 24px; margin-top: 18px; }
+  .fdoc .modalites { font-size: 12px; color: #5b6078; line-height: 1.6; }
+  .fdoc .totaux { min-width: 290px; }
+  .fdoc .totaux .r { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid #ecebf6; }
+  .fdoc .totaux .r.net { border: 0; background: #5a44c8; color: #fff; border-radius: 10px; padding: 10px 12px; margin-top: 8px; font-size: 16px; font-weight: 800; }
+  .fdoc .note { margin-top: 14px; padding: 9px 12px; background: #fdf8ec; border-left: 3px solid #fcc81b; border-radius: 4px; font-size: 12px; }
+  .fdoc .signatures { display: flex; gap: 16px; margin-top: 28px; }
+  .fdoc .signatures div { flex: 1; border: 1px solid #e3e2f3; border-radius: 10px; height: 80px; padding: 8px 10px; font-size: 11px; color: #8a8fa8; }
+  .fdoc .signatures strong { color: #1d2340; display: block; }
+  .fdoc .pied { margin-top: 22px; text-align: center; font-size: 11px; color: #8a8fa8; border-top: 1px solid #ecebf6; padding-top: 10px; }
+</style>
+<div class="fdoc">
+  <div class="tete">
+    <div>
+      <img src="{{ logo_src }}" alt="{{ entreprise.nom }}">
+      <div class="coord">
+        {% if entreprise.adresse %}{{ entreprise.adresse }}<br>{% endif %}
+        {% if entreprise.telephone %}Tél : {{ entreprise.telephone }}<br>{% endif %}
+        {% if entreprise.email %}{{ entreprise.email }}<br>{% endif %}
+        {% if entreprise.niu %}NIU / RCCM : {{ entreprise.niu }}{% endif %}
+      </div>
+    </div>
+    <div class="titre-doc">
+      <h1>{% if est_proforma %}PROFORMA{% else %}FACTURE{% endif %}</h1>
+      <div class="meta">
+        N° : <strong>{{ doc.numero }}</strong><br>
+        {% if est_proforma %}Date : <strong>{{ doc.date_creation|date:"d/m/Y" }}</strong>
+          {% if doc.valide_jusqu_au %}<br>Valable jusqu'au : <strong>{{ doc.valide_jusqu_au|date:"d/m/Y" }}</strong>{% endif %}
+        {% else %}Date de vente : <strong>{{ doc.date_vente|date:"d/m/Y H:i" }}</strong>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="blocs">
+    <div class="bloc"><div class="l">Client</div><div class="v">{{ doc.nom_client_display }}</div>
+      <div class="s">{% if doc.client_telephone %}Tél : {{ doc.client_telephone }}<br>{% endif %}{{ doc.adresse_client|default:"" }}</div></div>
+    <div class="bloc"><div class="l">{% if est_proforma %}Statut{% else %}Paiement{% endif %}</div>
+      <div class="v" style="margin-top:6px">
+      {% if est_proforma %}<span class="etat proforma">{{ doc.get_statut_display|upper }}</span>
+      {% elif doc.statut == "annulee" %}<span class="etat annulee">ANNULÉE</span>
+      {% else %}<span class="etat {{ doc.statut_paiement }}">{{ doc.get_statut_paiement_display|upper }}</span>{% endif %}</div>
+      {% if not est_proforma and doc.statut_paiement == "avance" %}<div class="s">Versé {{ doc.montant_encaisse|espace }} — reste {{ doc.reste_a_payer|espace }} FCFA</div>
+      {% elif not est_proforma and doc.statut_paiement == "non_paye" and doc.statut != "annulee" %}<div class="s">Reste {{ doc.reste_a_payer|espace }} FCFA</div>{% endif %}
+      {% if doc.avec_livraison %}<div class="s">🚚 Avec livraison{% if doc.adresse_livraison %} : {{ doc.adresse_livraison }}{% endif %}</div>{% endif %}
+    </div>
+  </div>
+
+  <table class="lignes">
+    <thead><tr><th>Description</th><th class="d">P.U (FCFA)</th><th class="c">Quantité</th><th class="d">Total (FCFA)</th></tr></thead>
+    <tbody>
+    {% for li in lignes %}
+      <tr><td><strong>{{ li.nom }}</strong>{% if li.est_kit %}<span class="kit">KIT</span>{% else %} <span class="petit">{{ li.unite }}</span>{% endif %}
+          {% if li.reduction_activee %}<div class="petit">Prix promo</div>{% endif %}</td>
+        <td class="d">{% if li.est_kit %}{{ li.sous_total|espace }}{% else %}{{ li.prix_applique|espace }}{% endif %}</td>
+        <td class="c">{{ li.quantite }}</td>
+        <td class="d"><strong>{{ li.sous_total|espace }}</strong></td></tr>
+    {% empty %}<tr><td colspan="4" class="c petit">Aucune ligne.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+
+  {% if doc.note %}<div class="note">{{ doc.note|linebreaksbr }}</div>{% endif %}
+
+  <div class="bas">
+    <div class="modalites">
+      <strong>Modalités de paiement :</strong><br>{{ entreprise.paiement }}
+      {% if entreprise.banque %}<br><strong>Banque :</strong> {{ entreprise.banque }}{% endif %}
+    </div>
+    <div class="totaux">
+      {% if not est_proforma and doc.remise %}
+      <div class="r"><span>Sous-total</span><span>{{ doc.total_brut|espace }} FCFA</span></div>
+      <div class="r"><span>Remise</span><span>− {{ doc.remise|espace }} FCFA</span></div>{% endif %}
+      <div class="r"><span>{% if doc.a_taxes %}Total HT{% else %}Total produits{% endif %}</span><span>{{ doc.total|espace }} FCFA</span></div>
+      {% if doc.taux_tva %}<div class="r"><span>T.V.A ({{ doc.taux_tva|floatformat:"-2" }} %)</span><span>{{ doc.montant_tva|espace }} FCFA</span></div>{% endif %}
+      {% if doc.taux_ca %}<div class="r"><span>C.A ({{ doc.taux_ca|floatformat:"-2" }} % de la TVA)</span><span>{{ doc.montant_ca|espace }} FCFA</span></div>{% endif %}
+      {% if doc.a_taxes %}<div class="r"><strong>Total TTC</strong><strong>{{ doc.total_ttc|espace }} FCFA</strong></div>{% endif %}
+      {% if doc.avec_livraison %}<div class="r"><span>Livraison</span><span>{{ doc.montant_livraison|espace }} FCFA</span></div>{% endif %}
+      <div class="r net"><span>NET À PAYER</span><span>{{ total_net|espace }} FCFA</span></div>
+      {% if not est_proforma and doc.statut_paiement != "paye" and doc.statut != "annulee" %}
+      <div class="r"><span>Déjà versé</span><span>{{ doc.montant_encaisse|espace }} FCFA</span></div>
+      <div class="r"><strong>Reste à payer</strong><strong>{{ doc.reste_client|espace }} FCFA</strong></div>{% endif %}
+    </div>
+  </div>
+
+  <div class="signatures"><div><strong>Pour {{ entreprise.nom }}</strong>Nom, date et signature</div><div><strong>Le client</strong>{% if est_proforma %}Bon pour accord{% else %}Nom, date et signature{% endif %}</div></div>
+  <div class="pied">{{ entreprise.nom }}{% if entreprise.adresse %} · {{ entreprise.adresse }}{% endif %}{% if entreprise.telephone %} · {{ entreprise.telephone }}{% endif %}{% if est_proforma %} · Proforma sans valeur de facture{% endif %}</div>
+</div>

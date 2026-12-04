@@ -7,15 +7,15 @@
 {% block content %}
 <div class="grille g-2">
   <div class="carte"><span class="role-chip role-super_admin">Super administrateur</span>
-    <p class="muted" style="margin:10px 0 0">Voit et gère tout : stocks, sites, prix, coût par site, utilisateurs.</p></div>
+    <p class="muted" style="margin:10px 0 0">Voit et gère tout : stocks, clients, prix, coût par client, utilisateurs.</p></div>
   <div class="carte"><span class="role-chip role-magasinier">Magasinier</span>
-    <p class="muted" style="margin:10px 0 0">Gère le magasin : entrées, sorties vers les sites, seuils, traite les signalements. Ne voit pas les montants.</p></div>
+    <p class="muted" style="margin:10px 0 0">Gère le magasin : entrées, sorties vers les clients, confirme les livraisons, seuils{% if avec_controleurs %}, traite les signalements{% endif %}. Ne voit pas les montants.</p></div>
 </div>
 <div class="grille g-2">
-  <div class="carte"><span class="role-chip role-controleur_general">Contrôleur général</span>
-    <p class="muted" style="margin:10px 0 0">Voit <strong>tous les sites</strong> : réceptionne, note les utilisations, fait les demandes d'approvisionnement pour n'importe quel site.</p></div>
+  {% if avec_controleurs %}<div class="carte"><span class="role-chip role-controleur_general">Contrôleur général</span>
+    <p class="muted" style="margin:10px 0 0">Voit <strong>tous les clients</strong> : réceptionne, note les utilisations, fait les demandes d'approvisionnement pour n'importe quel client.</p></div>
   <div class="carte"><span class="role-chip role-controleur">Sous-contrôleur</span>
-    <p class="muted" style="margin:10px 0 0">Seulement <strong>les sites qui lui sont attribués</strong> : réceptionne, note ses utilisations, fait ses demandes.</p></div>
+    <p class="muted" style="margin:10px 0 0">Seulement <strong>les clients qui lui sont attribués</strong> : réceptionne, note ses utilisations, fait ses demandes.</p></div>{% endif %}
 </div>
 
 <div class="barre-actions">
@@ -28,14 +28,14 @@
 </div>
 
 <div class="carte"><div class="table-wrap"><table>
-  <tr><th>Nom</th><th>Téléphone</th><th>Email</th><th>Rôle</th><th>Sites contrôlés</th><th>Statut</th><th></th></tr>
+  <tr><th>Nom</th><th>Téléphone</th><th>Email</th><th>Rôle</th><th>Clients contrôlés</th><th>Statut</th><th></th></tr>
   {% for l in lignes %}
   <tr {% if not l.u.is_active %}style="opacity:.5"{% endif %}>
     <td class="fort">{{ l.u|nom }}</td>
     <td>{{ l.u.profil.telephone|default:"—" }}</td>
     <td>{{ l.u.email|default:"—" }}</td>
     <td>{% if l.role %}<span class="role-chip role-{{ l.role }}">{% if l.role == 'super_admin' %}Super admin{% elif l.role == 'magasinier' %}Magasinier{% elif l.role == 'controleur_general' %}Contrôleur général{% else %}Sous-contrôleur{% endif %}</span>{% else %}<span class="rouge-txt">Aucun rôle</span>{% endif %}</td>
-    <td>{% if l.role == 'controleur_general' %}<em>Tous les sites</em>{% else %}{% for s in l.u.sites_controles.all %}{{ s.nom }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="muted">—</span>{% endfor %}{% endif %}</td>
+    <td>{% if l.role == 'controleur_general' %}<em>Tous les clients</em>{% else %}{% for s in l.u.sites_controles.all %}{{ s.nom }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="muted">—</span>{% endfor %}{% endif %}</td>
     <td>{% if l.u.is_active %}<span class="badge b-ok">Actif</span>{% else %}<span class="badge b-annulee">Désactivé</span>{% endif %}</td>
     <td class="num"><a href="{% url 'user_update' l.u.pk %}" title="Modifier"><i data-lucide="pencil"></i></a></td>
   </tr>

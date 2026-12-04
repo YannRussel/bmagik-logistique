@@ -1,14 +1,14 @@
 {% extends "logistique/base.html" %}
-{% block title %}{% if site %}Modifier le site{% else %}Nouveau site{% endif %}{% endblock %}
+{% block title %}{% if site %}Modifier le client{% else %}Nouveau client{% endif %}{% endblock %}
 {% block icone %}map-pin{% endblock %}
-{% block h1 %}{% if site %}Modifier « {{ site.nom }} »{% else %}Nouveau site{% endif %}{% endblock %}
-{% block sous_titre %}Le contrôleur affecté confirme les réceptions sur place{% endblock %}
+{% block h1 %}{% if site %}Modifier « {{ site.nom }} »{% else %}Nouveau client{% endif %}{% endblock %}
+{% block sous_titre %}{% if avec_controleurs %}Le contrôleur affecté confirme les réceptions sur place{% else %}Coordonnées du client et emails à prévenir à chaque livraison{% endif %}{% endblock %}
 {% block content %}
 <div class="carte" style="max-width:620px">
   <form method="post">{% csrf_token %}
     {% include "logistique/_champs.html" %}
-    <p class="aide muted">Un sous-contrôleur peut suivre plusieurs sites : pour lui en attribuer plusieurs d'un coup,
-      ouvrez sa fiche dans <a href="{% url 'user_list' %}">Utilisateurs &amp; rôles</a> et cochez ses sites.
+    <p class="aide muted">Un sous-contrôleur peut suivre plusieurs clients : pour lui en attribuer plusieurs d'un coup,
+      ouvrez sa fiche dans <a href="{% url 'user_list' %}">Utilisateurs &amp; rôles</a> et cochez ses clients.
       Pas de sous-contrôleur dans la liste ? Créez son compte avec le rôle « Sous-contrôleur ».</p>
     <div class="barre-actions">
       <button class="btn btn-primaire" type="submit"><i data-lucide="check"></i> Enregistrer</button>

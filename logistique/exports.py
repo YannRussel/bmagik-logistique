@@ -124,7 +124,7 @@ def excel_mouvements(mouvements, libelle_periode):
 
     # Résumé par article
     cols2 = [("Réf.", 10, None), ("Article", 30, None), ("Unité", 10, None), ("Entrées", 11, "#,##0"),
-             ("Sorties vers sites", 14, "#,##0"), ("Ajustements", 12, "#,##0"), ("Retours", 10, "#,##0"),
+             ("Sorties vers clients", 14, "#,##0"), ("Ajustements", 12, "#,##0"), ("Retours", 10, "#,##0"),
              ("Variation", 11, "#,##0")]
     ws2, r = feuille(wb, "Résumé par article", libelle_periode, cols2)
     resume = {}
@@ -171,16 +171,16 @@ def excel_stock(produits, avec_prix):
 # ── Budget de dotation (liste de base × prix) ───────────────────────────────
 
 def excel_budget_dotation(libelle, lignes, colonnes, matrice):
-    """lignes : budget par site ; colonnes : sites (ordre des colonnes) ; matrice : un dict par produit
-    {produit, cases:[{qte, cout}], pu}. Trois onglets : budget par site, quantités, montants."""
+    """lignes : budget par client ; colonnes : clients (ordre des colonnes) ; matrice : un dict par produit
+    {produit, cases:[{qte, cout}], pu}. Trois onglets : budget par client, quantités, montants."""
     N = "#,##0"
     wb = Workbook()
     sous = f"Budget de dotation — {libelle} — prix actuels des produits"
 
     # 1. Budget par site
-    cols = [("Site", 30, None), ("Produits dans la liste", 14, N), ("Budget à prévoir (FCFA)", 20, N),
+    cols = [("Client", 30, None), ("Produits dans la liste", 14, N), ("Budget à prévoir (FCFA)", 20, N),
             ("Déjà envoyé (FCFA)", 18, N), ("Reste à envoyer (FCFA)", 20, N)]
-    ws, r0 = feuille(wb, "Budget par site", sous, cols, premiere=True)
+    ws, r0 = feuille(wb, "Budget par client", sous, cols, premiere=True)
     r = r0
     for l in lignes:
         ecrire_ligne(ws, r, [l["site"].nom, l["nb"], l["prevu"], l["envoye"], f"=MAX(C{r}-D{r},0)"], cols)
@@ -195,9 +195,9 @@ def excel_budget_dotation(libelle, lignes, colonnes, matrice):
     premiere_col, col_tot = 3, 3 + n
     col_pu, col_cout = col_tot + 1, col_tot + 2
     L = get_column_letter
-    nom_qte = "Quantités par site"
+    nom_qte = "Quantités par client"
     cols = ([("Produit", 32, None), ("Unité", 10, None)] + [(s.nom, 14, N) for s in colonnes]
-            + [("Total tous sites", 14, N), ("Prix unitaire (FCFA)", 16, N), ("Coût total (FCFA)", 18, N)])
+            + [("Total tous clients", 14, N), ("Prix unitaire (FCFA)", 16, N), ("Coût total (FCFA)", 18, N)])
     ws, r0 = feuille(wb, nom_qte, sous, cols)
     r = r0
     for m in matrice:
@@ -210,7 +210,7 @@ def excel_budget_dotation(libelle, lignes, colonnes, matrice):
         tot = ["TOTAL (quantités)", ""] + [f"=SUM({L(c)}{r0}:{L(c)}{fin})" for c in range(premiere_col, col_tot + 1)] \
             + ["", f"=SUM({L(col_cout)}{r0}:{L(col_cout)}{fin})"]
         ecrire_ligne(ws, r, tot, cols, gras=True, fond="E5EEFB")
-        budget = ["Budget du site (FCFA)", ""] \
+        budget = ["Budget du client (FCFA)", ""] \
             + [f"=SUMPRODUCT({L(c)}{r0}:{L(c)}{fin},${L(col_pu)}{r0}:${L(col_pu)}{fin})" for c in range(premiere_col, col_tot)] \
             + [f"=SUM({L(premiere_col)}{r + 1}:{L(col_tot - 1)}{r + 1})" if n else 0, "", ""]
         ecrire_ligne(ws, r + 1, budget, cols, gras=True, fond="E5EEFB")
@@ -219,7 +219,7 @@ def excel_budget_dotation(libelle, lignes, colonnes, matrice):
 
     # 3. Montants : quantité × prix, pour chaque produit et chaque site
     cols = [("Produit", 32, None), ("Unité", 10, None)] + [(s.nom, 14, N) for s in colonnes] + [("Total (FCFA)", 18, N)]
-    ws, r0 = feuille(wb, "Montants par site", sous + " (FCFA)", cols)
+    ws, r0 = feuille(wb, "Montants par client", sous + " (FCFA)", cols)
     r = r0
     for m in matrice:
         vals = [m["produit"].nom, m["produit"].unite]

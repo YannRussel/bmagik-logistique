@@ -1,5 +1,5 @@
 from .models import Signalement, Sortie, StockSite
-from .permissions import CONTROLEUR, CONTROLEUR_GENERAL, CONTROLEURS, MAGASINIER, SUPER_ADMIN, role_de
+from .permissions import avec_controleurs, CONTROLEUR, CONTROLEUR_GENERAL, CONTROLEURS, MAGASINIER, SUPER_ADMIN, role_de
 from .models import DemandeAppro
 
 
@@ -17,6 +17,7 @@ def role(request):
         "est_controleur_general": r == CONTROLEUR_GENERAL,
         "est_sous_controleur": r == CONTROLEUR,
         "peut_gerer": r in (SUPER_ADMIN, MAGASINIER),
+        "avec_controleurs": avec_controleurs(),
     }
     demandes = DemandeAppro.objects.filter(statut=DemandeAppro.EN_ATTENTE)
     if r in CONTROLEURS:

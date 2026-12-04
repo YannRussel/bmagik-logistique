@@ -1,0 +1,31 @@
+{% extends "logistique/base.html" %}{% load relota %}
+{% block title %}Suivi clients{% endblock %}
+{% block icone %}users{% endblock %}
+{% block h1 %}Suivi des clients{% endblock %}
+{% block sous_titre %}Ce que chaque client a acheté, payé et doit encore{% endblock %}
+{% block content %}
+{% include "logistique/ventes/_onglets_ventes.html" %}
+<div class="grille g-2">
+  <div class="carte kpi"><div class="ic rouge"><i data-lucide="hourglass"></i></div><div><div class="lbl">Total dû par les clients</div><div class="val">{{ total_du|espace }} <small>FCFA</small></div></div></div>
+  <div class="carte kpi"><div class="ic orange"><i data-lucide="users"></i></div><div><div class="lbl">Clients qui doivent</div><div class="val">{{ nb_debiteurs }}</div></div></div>
+</div>
+<div class="carte">
+  <form class="filtres" method="get" style="margin-bottom:12px">
+    <input type="search" name="q" value="{{ q }}" placeholder="Nom ou téléphone…">
+    <select name="filtre"><option value="doivent">Seulement ceux qui doivent</option><option value="tous" {% if filtre == 'tous' %}selected{% endif %}>Tous les clients</option></select>
+    <button class="btn btn-petit" type="submit">Filtrer</button>
+  </form>
+  <div class="table-wrap"><table>
+    <tr><th>Client</th><th class="num">Ventes</th><th class="num">Acheté</th><th class="num">Payé</th><th class="num">Reste dû</th><th>Plus ancienne dette</th><th>Dernier achat</th></tr>
+    {% for c in clients %}
+    <tr><td class="fort"><a href="{% url 'suivi_client_detail' %}?{{ c.params }}">{{ c.nom }}</a>{% if c.enregistre %} <span class="badge b-ok">enregistré</span>{% endif %}
+        {% if c.telephone %}<div class="muted" style="font-size:12px;font-weight:400">{{ c.telephone }}</div>{% endif %}</td>
+      <td class="num">{{ c.nb_ventes }}{% if c.nb_impayees %} <span class="muted">({{ c.nb_impayees }} à payer)</span>{% endif %}</td>
+      <td class="num">{{ c.achete|espace }}</td><td class="num">{{ c.paye|espace }}</td>
+      <td class="num fort {% if c.reste %}rouge-txt{% endif %}">{{ c.reste|espace }}</td>
+      <td>{% if c.plus_ancienne_dette %}{{ c.plus_ancienne_dette|date:"d/m/Y" }} <span class="muted">({{ c.dette_jours }} j)</span>{% else %}—{% endif %}</td>
+      <td>{{ c.derniere|date:"d/m/Y" }}</td></tr>
+    {% empty %}<tr><td colspan="7" class="vide">{% if filtre == 'tous' %}Aucune vente.{% else %}Aucun client ne doit d'argent 👍{% endif %}</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endblock %}

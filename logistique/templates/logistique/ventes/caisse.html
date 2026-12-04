@@ -1,0 +1,449 @@
+{% extends "logistique/base.html" %}{% load relota %}
+{% block title %}Caisse{% endblock %}
+{% block icone %}shopping-cart{% endblock %}
+{% block h1 %}{% if proforma %}Modifier la proforma {{ proforma.numero }}{% else %}Caisse — nouvelle vente{% endif %}{% endblock %}
+{% block sous_titre %}{% if proforma %}Ajustez le panier puis enregistrez : la proforma ne touche pas au stock{% else %}Scannez ou cherchez un produit, puis validez la vente ou faites une proforma{% endif %}{% endblock %}
+
+{% block content %}
+{% if proforma %}
+<div class="msg msg-info"><i data-lucide="file-pen-line"></i><span>Modification de la proforma <strong>{{ proforma.numero }}</strong>.
+  <a href="{% url 'proforma_detail' proforma.pk %}">Annuler la modification</a></span></div>
+{% endif %}
+
+<form method="post" id="form-vente" autocomplete="off">{% csrf_token %}
+<input type="hidden" name="action" id="action" value="{% if proforma %}proforma{% else %}vente{% endif %}">
+<input type="hidden" name="proforma_id" value="{{ proforma.pk|default:'' }}">
+<div id="champs-lignes"></div>
+
+<div class="caisse">
+  <!-- Produits -->
+  <section>
+    <div class="caisse-recherche">
+      <i data-lucide="scan-barcode"></i>
+      <input type="search" id="recherche" placeholder="Scanner un code-barres, ou chercher un produit (nom, référence)…" autofocus>
+      <div class="resultats" id="resultats"></div>
+    </div>
+    <div class="onglets" id="filtres-cat" style="margin-bottom:12px">
+      <a href="#" class="onglet actif" data-cat="">Tous</a>
+      {% regroup produits|dictsort:"categorie" by get_categorie_display as cats %}
+      {% for c in cats %}<a href="#" class="onglet" data-cat="{{ c.grouper }}">{{ c.grouper }}</a>{% endfor %}
+      {% if kits %}<a href="#" class="onglet" data-cat="__kits">🎁 Kits promo</a>{% endif %}
+    </div>
+    <div class="grille-produits" id="grille"></div>
+    <div class="grille-produits cachee" id="grille-kits">
+      {% for k in kits %}
+      <div class="carte-kit">
+        <div class="entete-kit"><span>{{ k.nom }}</span>{% if k.remise_pct %}<span class="badge b-avance">−{{ k.remise_pct }} %</span>{% endif %}</div>
+        <ul>{% for l in k.lignes.all %}<li>{{ l.produit.nom }} × {{ l.quantite }}</li>{% endfor %}</ul>
+        <div><span class="muted" style="text-decoration:line-through">{{ k.prix_normal|espace }}</span> <strong>{{ k.prix_kit|fcfa }}</strong></div>
+        <button type="button" class="btn btn-primaire btn-petit" data-kit="{{ k.pk }}"><i data-lucide="gift"></i> Ajouter le kit</button>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="vide cachee" id="aucun-produit">Aucun produit ne correspond. Pensez à cocher « Proposé à la caisse » et à mettre un prix de vente sur la fiche produit.</div>
+  </section>
+
+  <!-- Panier -->
+  <aside>
+    <div class="carte caisse-panier">
+      <div class="carte-tete"><h2><i data-lucide="shopping-basket"></i> Panier</h2>
+        <button type="button" class="btn btn-petit btn-danger droite" id="vider">Vider</button></div>
+      <div class="panier-lignes" id="panier"><div class="vide">Aucun produit sélectionné.</div></div>
+      <div class="panier-total"><span>Total</span><strong id="total">0 FCFA</strong></div>
+      <button type="button" class="btn btn-primaire btn-grand" id="continuer" disabled>
+        {% if proforma %}<i data-lucide="file-text"></i> Enregistrer la proforma →{% else %}Continuer →{% endif %}</button>
+      <p class="muted" style="text-align:center;font-size:12px;margin:8px 0 0">{% if proforma %}La proforma ne touche pas au stock.{% else %}Vente ou proforma : vous choisissez à l'étape suivante.{% endif %}</p>
+    </div>
+
+    <div class="carte" style="margin-top:16px">
+      <div class="carte-tete"><h2><i data-lucide="bar-chart-3"></i> Ventes du jour</h2><a class="droite" href="{% url 'vente_list' %}?mode=jour">Voir tout</a></div>
+      <div class="jour-kpis">
+        <div><strong>{{ jour.nb }}</strong><span>vente{{ jour.nb|pluralize }}</span></div>
+        <div><strong>{{ jour.vendu|espace }} F</strong><span>vendu</span></div>
+        <div><strong>{{ jour.encaisse|espace }} F</strong><span>encaissé (net en caisse)</span></div>
+        <div><strong>{{ jour.livraisons|espace }} F</strong><span>livraisons (livreur)</span></div>
+      </div>
+      <table>
+        {% for v in dernieres_ventes %}
+        <tr><td><a href="{% url 'vente_detail' v.pk %}">{{ v.numero }}</a><div class="muted" style="font-size:12px">{{ v.nom_client_display }}</div></td>
+          <td class="num fort">{{ v.total_ttc|espace }} F</td>
+          <td class="num"><a href="{% url 'vente_facture' v.pk %}" title="Facture"><i data-lucide="file-text"></i></a>
+            <a href="{% url 'vente_ticket' v.pk %}" target="_blank" title="Ticket"><i data-lucide="receipt"></i></a></td></tr>
+        {% empty %}<tr><td class="vide">Aucune vente aujourd'hui.</td></tr>{% endfor %}
+      </table>
+    </div>
+  </aside>
+</div>
+
+<!-- Fenêtre de validation -->
+<div class="fenetre-fond" id="fenetre">
+  <div class="fenetre">
+    <div class="fenetre-tete"><h2 id="titre-fenetre">Finaliser la vente</h2>
+      <button type="button" class="lien-icone" id="fermer" aria-label="Fermer"><i data-lucide="x"></i></button></div>
+    <div class="fenetre-corps">
+      {% if not proforma %}
+      <div class="segments" id="seg-mode">
+        <button type="button" data-v="vente" class="actif"><i data-lucide="receipt"></i> Vente</button>
+        <button type="button" data-v="proforma"><i data-lucide="file-text"></i> Proforma</button>
+      </div>
+      {% endif %}
+      <div class="grand-total"><span id="lbl-total">Total à encaisser</span><strong id="total-fenetre">0 FCFA</strong></div>
+      <div class="muted" id="detail-taxes" style="font-size:12.5px;display:none"></div>
+
+      <div><button type="button" class="btn btn-petit" id="btn-taxes"><i data-lucide="plus"></i> Ajouter TVA / C.A (facture)</button></div>
+      <div class="grille g-2 cachee" id="zone-taxes" style="margin:0">
+        <div class="champ" style="margin:0"><label for="taux_tva">Taux TVA (%)</label><input type="number" name="taux_tva" id="taux_tva" min="0" max="100" step="0.01" value="0"></div>
+        <div class="champ" style="margin:0"><label for="taux_ca">Taux C.A (%) — sur la TVA</label><input type="number" name="taux_ca" id="taux_ca" min="0" max="100" step="0.01" value="0"></div>
+      </div>
+
+      <div id="zone-vente" style="display:flex;flex-direction:column;gap:10px">
+        <div class="sous-lbl">Paiement</div>
+        <input type="hidden" name="statut_paiement" id="statut_paiement" value="paye">
+        <div class="segments" id="seg-paiement">
+          <button type="button" data-v="paye" class="actif">✓ Payé</button>
+          <button type="button" data-v="non_paye">Non payé</button>
+          <button type="button" data-v="avance">Avance</button>
+        </div>
+        <div class="cachee" id="zone-avance">
+          <input type="number" name="montant_avance" id="montant_avance" min="1" step="1" placeholder="Montant versé (FCFA)">
+          <div class="muted" id="reste" style="margin-top:6px;font-size:13px"></div>
+        </div>
+        <div id="ligne-date" class="muted" style="font-size:13px">Vente du <strong>{% now "d/m/Y H:i" %}</strong> —
+          <a href="#" id="modifier-date">modifier la date</a></div>
+        <input type="datetime-local" name="date_vente" id="date_vente" value="{% now 'Y-m-d\TH:i' %}" class="cachee">
+      </div>
+
+      <div id="zone-validite" class="cachee">
+        <div class="champ" style="margin:0"><label for="valide_jusqu_au">Proforma valable jusqu'au (facultatif)</label>
+          <input type="date" name="valide_jusqu_au" id="valide_jusqu_au"></div>
+      </div>
+
+      <div class="sous-lbl">Client (facultatif)</div>
+      <input type="hidden" name="client_id" id="client_id">
+      <input type="search" id="cherche-client" placeholder="Rechercher un client existant…">
+      <div class="suggestions" id="suggestions"></div>
+      <div class="badge-client" id="badge-client"><span id="badge-client-txt"></span>
+        <button type="button" class="lien-icone" id="retirer-client" aria-label="Retirer le client"><i data-lucide="x"></i></button></div>
+      <input type="text" name="client_nom" id="client_nom" placeholder="Nom du client">
+      <input type="tel" name="client_telephone" id="client_telephone" placeholder="Téléphone">
+      <input type="text" name="client_adresse" id="client_adresse" placeholder="Adresse">
+      <textarea name="note" id="note" rows="2" placeholder="Note…"></textarea>
+
+      <label class="ligne-cochable"><input type="checkbox" name="avec_livraison" id="avec_livraison"> Avec livraison</label>
+      <div class="cachee" id="zone-livraison" style="flex-direction:column;gap:8px">
+        <input type="number" name="frais_livraison" id="frais_livraison" min="0" step="1" placeholder="Frais de livraison (FCFA) — payés par le client, pour le livreur">
+        <textarea name="adresse_livraison" id="adresse_livraison" rows="2" placeholder="Adresse de livraison…"></textarea>
+      </div>
+    </div>
+    <div class="fenetre-pied">
+      <button type="button" class="btn" id="retour">← Retour</button>
+      <button type="submit" class="btn btn-primaire" id="valider">✓ Confirmer la vente</button>
+    </div>
+  </div>
+</div>
+</form>
+<div class="toast-caisse" id="toast"></div>
+{{ donnees_caisse|json_script:"donnees-caisse" }}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const D = JSON.parse(document.getElementById('donnees-caisse').textContent);
+  const PRODUITS = D.produits, PAR_ID = Object.fromEntries(PRODUITS.map(p => [p.id, p]));
+  const KITS = Object.fromEntries(D.kits.map(k => [k.id, k]));
+  const PF = D.proforma;
+  const $ = id => document.getElementById(id);
+  const fmt = n => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 }).format(Number(n || 0)).replace(/ /g, ' ') + ' FCFA';
+  const echap = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const normaliser = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
+  // panier : clé -> {cle, produitId, nom, unite, prix, prixCatalogue, prixReduit, aReduction, qte, promo, kitId, kitGroupe, kitNom, aLivrer}
+  const panier = new Map();
+  let prixEnEdition = null, mode = PF ? 'proforma' : 'vente';
+
+  function toast(msg, alerte) {
+    const t = $('toast'); t.textContent = msg; t.classList.toggle('alerte', !!alerte); t.classList.add('visible');
+    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('visible'), 2200);
+  }
+
+  // ── Grille des produits ──
+  let categorie = '';
+  function afficherGrille() {
+    const kits = categorie === '__kits';
+    $('grille').classList.toggle('cachee', kits);
+    $('grille-kits').classList.toggle('cachee', !kits);
+    if (kits) { $('aucun-produit').classList.add('cachee'); return; }
+    const liste = PRODUITS.filter(p => !categorie || p.cat === categorie);
+    $('grille').innerHTML = liste.map(p => {
+      const rupture = p.stock <= 0;
+      return `<button type="button" class="carte-produit${rupture ? ' rupture' : ''}${p.prix ? '' : ' sans-prix'}" data-id="${p.id}">
+        <span class="ref">${echap(p.ref)} · ${echap(p.unite)}</span>
+        <span class="nom">${echap(p.nom)}</span>
+        <span class="prix">${p.prix ? fmt(p.prix) : 'Prix à définir'}</span>
+        ${p.aReduction ? `<span class="promo">Promo : ${fmt(p.prixReduit)}</span>` : ''}
+        <span class="stk">${rupture ? 'Rupture — à livrer plus tard' : 'Stock : ' + p.stock}</span></button>`;
+    }).join('');
+    $('aucun-produit').classList.toggle('cachee', liste.length > 0);
+  }
+  $('filtres-cat').addEventListener('click', e => {
+    const a = e.target.closest('[data-cat]'); if (!a) return;
+    e.preventDefault();
+    categorie = a.dataset.cat;
+    document.querySelectorAll('#filtres-cat .onglet').forEach(o => o.classList.toggle('actif', o === a));
+    afficherGrille();
+  });
+  $('grille').addEventListener('click', e => {
+    const b = e.target.closest('[data-id]'); if (!b) return;
+    ajouter(b.dataset.id);
+    b.classList.remove('ajoute'); void b.offsetWidth; b.classList.add('ajoute');
+  });
+  $('grille-kits').addEventListener('click', e => { const b = e.target.closest('[data-kit]'); if (b) ajouterKit(b.dataset.kit); });
+
+  // ── Panier ──
+  function ajouter(id, opts) {
+    opts = opts || {};
+    const p = PAR_ID[id]; if (!p) return;
+    const ligne = panier.get(id);
+    if (ligne) ligne.qte += opts.qte || 1;
+    else panier.set(id, { cle: id, produitId: id, nom: p.nom, unite: p.unite, prix: opts.prix ?? p.prix, prixCatalogue: p.prix,
+      prixReduit: p.prixReduit, aReduction: p.aReduction, qte: opts.qte || 1, promo: false,
+      kitId: '', kitGroupe: '', kitNom: '', aLivrer: p.stock <= 0 });
+    if (!ligne && !(opts.prix ?? p.prix)) prixEnEdition = id;   // pas de prix de vente : on le tape tout de suite
+    rendre();
+    if (opts.silencieux) return;
+    if (!(opts.prix ?? p.prix) && !ligne) { toast(`${p.nom} n'a pas de prix de vente : tapez le prix`, true); return; }
+    if (p.stock <= 0) toast(`${p.nom} ajouté — rupture de stock, à livrer plus tard`, true);
+    else toast(`✓ ${p.nom} ajouté au panier`);
+  }
+  function ajouterKit(kitId, opts) {
+    const k = KITS[kitId]; if (!k) return;
+    const groupe = (opts && opts.groupe) || ('kit' + kitId + '-' + Date.now().toString(36));
+    k.lignes.forEach(l => {
+      const p = PAR_ID[l.produitId];
+      panier.set(groupe + ':' + l.produitId, { cle: groupe + ':' + l.produitId, produitId: l.produitId, nom: l.nom, unite: l.unite,
+        prix: l.prixAjuste, prixCatalogue: l.prixNormal, prixReduit: l.prixAjuste, aReduction: false, qte: l.quantite, promo: false,
+        kitId: k.id, kitGroupe: groupe, kitNom: k.nom, aLivrer: !!p && p.stock <= 0 });
+    });
+    rendre();
+    if (!(opts && opts.silencieux)) toast(`🎁 Kit « ${k.nom} » ajouté`);
+  }
+  function retirer(cle) {
+    const l = panier.get(cle); if (!l) return;
+    if (l.kitGroupe) { [...panier.keys()].forEach(c => { if (panier.get(c).kitGroupe === l.kitGroupe) panier.delete(c); }); }
+    else panier.delete(cle);
+    rendre();
+  }
+  const prixApplique = l => l.promo ? l.prixReduit : l.prix;
+  const totalPanier = () => [...panier.values()].reduce((t, l) => t + prixApplique(l) * l.qte, 0);
+
+  function rendre() {
+    const corps = $('panier'), champs = $('champs-lignes');
+    champs.innerHTML = '';
+    $('continuer').disabled = panier.size === 0;
+    if (!panier.size) { corps.innerHTML = '<div class="vide">Aucun produit sélectionné.</div>'; $('total').textContent = fmt(0); majTotaux(); return; }
+    const kitsVus = new Set();
+    corps.innerHTML = [...panier.values()].map(l => {
+      const pa = prixApplique(l), modifie = !l.kitGroupe && Math.round(l.prix) !== Math.round(l.prixCatalogue);
+      let pu;
+      if (l.kitGroupe) pu = `<div class="pu">${l.qte} × ${fmt(pa)} (prix du kit)</div>`;
+      else if (prixEnEdition === l.cle) pu = `<div class="pu">P.U : <input type="number" min="1" step="1" id="pu-${l.cle}" value="${Math.round(l.prix)}" data-pu="${l.cle}"> Entrée ↵</div>`;
+      else pu = `<div class="pu">${l.qte} × <strong>${fmt(pa)}</strong>
+          <button type="button" class="lien-icone" data-editer="${l.cle}" title="Changer le prix pour cette vente"><i data-lucide="pencil" style="width:14px;height:14px"></i></button>
+          ${modifie ? `<span class="barre">${fmt(l.prixCatalogue)}</span> <a href="#" data-reset="${l.cle}">annuler</a>` : ''}</div>`;
+      const puces = [];
+      if (l.aReduction && !modifie && !l.kitGroupe) puces.push(`<button type="button" class="puce ${l.promo ? 'on' : ''}" data-promo="${l.cle}">🏷️ Promo${l.promo ? ' ✓' : ''}</button>`);
+      if (!l.kitGroupe) puces.push(`<button type="button" class="puce ${l.aLivrer ? 'on-livrer' : ''}" data-differer="${l.cle}" title="Facturé maintenant, remis au client plus tard">🚚 ${l.aLivrer ? 'À livrer plus tard' : 'Différer'}</button>`);
+      const qte = l.kitGroupe ? `<span class="muted">× ${l.qte}</span>` :
+        `<span class="qte"><button type="button" data-moins="${l.cle}">−</button><input type="number" min="1" value="${l.qte}" data-qte="${l.cle}"><button type="button" data-plus="${l.cle}">+</button></span>`;
+      const retirerBtn = (!l.kitGroupe || !kitsVus.has(l.kitGroupe)) ? `<button type="button" class="lien-icone" data-retirer="${l.cle}" title="${l.kitGroupe ? 'Retirer le kit' : 'Retirer'}"><i data-lucide="trash-2"></i></button>` : '';
+      if (l.kitGroupe) kitsVus.add(l.kitGroupe);
+      champs.insertAdjacentHTML('beforeend', `<input type="hidden" name="produit_id" value="${l.produitId}"><input type="hidden" name="quantite" value="${l.qte}">
+        <input type="hidden" name="promo_activee" value="${l.promo ? 1 : 0}"><input type="hidden" name="prix_unitaire" value="${l.prix}">
+        <input type="hidden" name="kit_id" value="${l.kitId}"><input type="hidden" name="kit_groupe" value="${l.kitGroupe}">
+        <input type="hidden" name="a_livrer" value="${l.aLivrer ? 1 : 0}">`);
+      return `<div class="ligne-panier${l.aLivrer ? ' differe' : ''}">
+        <div class="haut"><div><div class="nom">${echap(l.nom)}${l.kitNom ? `<span class="tag-kit">🎁 ${echap(l.kitNom)}</span>` : ''}</div>${pu}</div>
+          <div class="fort" style="white-space:nowrap">${fmt(pa * l.qte)}</div></div>
+        <div class="bas">${qte}${puces.join('')}<span class="espace"></span>${retirerBtn}</div></div>`;
+    }).join('');
+    $('total').textContent = fmt(totalPanier());
+    lucide.createIcons();
+    if (prixEnEdition) { const i = $('pu-' + prixEnEdition); if (i) { i.focus(); i.select(); } }
+    majTotaux();
+  }
+  function validerPrix(cle, valeur) {
+    if (prixEnEdition !== cle) return;
+    prixEnEdition = null;
+    const l = panier.get(cle);
+    const v = Math.round(parseFloat(String(valeur).replace(/\s/g, '').replace(',', '.')));
+    if (l) { if (!isFinite(v) || v <= 0) toast('Prix invalide : il doit être supérieur à 0', true); else { l.prix = v; if (v !== l.prixCatalogue) l.promo = false; } }
+    setTimeout(rendre, 0);
+  }
+  $('panier').addEventListener('click', e => {
+    const t = e.target.closest('button, a'); if (!t) return;
+    const d = t.dataset, l = panier.get(d.plus || d.moins || d.promo || d.differer || d.editer || d.reset || '');
+    if (d.retirer) return retirer(d.retirer);
+    if (!l) return;
+    e.preventDefault();
+    if (d.plus) l.qte++;
+    if (d.moins) { l.qte--; if (l.qte <= 0) panier.delete(l.cle); }
+    if (d.promo) l.promo = !l.promo;
+    if (d.differer) l.aLivrer = !l.aLivrer;
+    if (d.reset) l.prix = l.prixCatalogue;
+    if (d.editer) prixEnEdition = l.cle;
+    rendre();
+  });
+  $('panier').addEventListener('change', e => {
+    const c = e.target.dataset.qte; if (!c || !panier.has(c)) return;
+    const v = parseInt(e.target.value, 10);
+    if (!v || v <= 0) panier.delete(c); else panier.get(c).qte = v;
+    rendre();
+  });
+  $('panier').addEventListener('keydown', e => {
+    const c = e.target.dataset.pu; if (!c) return;
+    if (e.key === 'Enter') { e.preventDefault(); validerPrix(c, e.target.value); }
+    if (e.key === 'Escape') { prixEnEdition = null; rendre(); }
+  });
+  $('panier').addEventListener('focusout', e => { const c = e.target.dataset.pu; if (c) validerPrix(c, e.target.value); });
+  $('vider').onclick = () => { if (panier.size && confirm('Vider le panier ?')) { panier.clear(); rendre(); } };
+
+  // ── Recherche / scan ──
+  const resultats = $('resultats');
+  let selection = 0, trouves = [];
+  function chercher(q) {
+    const n = normaliser(q);
+    if (!n) return [];
+    const mots = n.split(/\s+/);
+    return PRODUITS.filter(p => {
+      const cible = normaliser(p.nom + ' ' + p.ref + ' ' + p.codeBarre);
+      return mots.every(m => cible.includes(m));
+    }).slice(0, 12);
+  }
+  function montrerResultats() {
+    resultats.style.display = trouves.length ? 'block' : 'none';
+    resultats.innerHTML = trouves.map((p, i) => `<button type="button" class="${i === selection ? 'sel' : ''}" data-id="${p.id}">
+      <span><strong>${echap(p.nom)}</strong> <span class="muted">${echap(p.ref)}</span></span><span>${p.prix ? fmt(p.prix) : '—'} · ${p.stock <= 0 ? '<span class="rouge-txt">rupture</span>' : 'stock ' + p.stock}</span></button>`).join('');
+  }
+  $('recherche').addEventListener('input', e => { trouves = chercher(e.target.value); selection = 0; montrerResultats(); });
+  $('recherche').addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); selection = Math.min(selection + 1, trouves.length - 1); montrerResultats(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); selection = Math.max(selection - 1, 0); montrerResultats(); }
+    else if (e.key === 'Enter') {
+      e.preventDefault();
+      const v = e.target.value.trim();
+      const parCode = v && PRODUITS.find(p => p.codeBarre && p.codeBarre === v);   // douchette : code exact
+      const p = parCode || trouves[selection];
+      if (p) { ajouter(p.id); e.target.value = ''; trouves = []; montrerResultats(); }
+      else if (v) toast('Aucun produit pour « ' + v + ' »', true);
+    } else if (e.key === 'Escape') { trouves = []; montrerResultats(); }
+  });
+  resultats.addEventListener('mousedown', e => {
+    const b = e.target.closest('[data-id]'); if (!b) return;
+    e.preventDefault(); ajouter(b.dataset.id); $('recherche').value = ''; trouves = []; montrerResultats(); $('recherche').focus();
+  });
+  $('recherche').addEventListener('blur', () => setTimeout(() => { resultats.style.display = 'none'; }, 150));
+
+  // ── Fenêtre de validation ──
+  const fenetre = $('fenetre');
+  function arrondi(v) { return Math.round((v + Number.EPSILON) * 100) / 100; }
+  function taxes() {
+    const ht = totalPanier();
+    const tTva = Math.max(parseFloat($('taux_tva').value) || 0, 0), tCa = Math.max(parseFloat($('taux_ca').value) || 0, 0);
+    const tva = arrondi(ht * tTva / 100), ca = arrondi(tva * tCa / 100);   // C.A calculé sur la TVA
+    return { ht, tTva, tCa, tva, ca, ttc: ht + tva + ca };
+  }
+  const frais = () => $('avec_livraison').checked ? Math.max(parseFloat($('frais_livraison').value) || 0, 0) : 0;
+  function majTotaux() {
+    const t = taxes(), liv = frais();
+    $('total-fenetre').textContent = fmt(t.ttc + liv);
+    const morceaux = [];
+    if (t.tTva > 0 || t.tCa > 0) morceaux.push(`HT ${fmt(t.ht)} · TVA ${fmt(t.tva)}${t.tCa > 0 ? ' · C.A ' + fmt(t.ca) : ''}`);
+    if (liv > 0) morceaux.push(`Articles ${fmt(t.ttc)} + livraison ${fmt(liv)} (pour le livreur)`);
+    $('detail-taxes').style.display = morceaux.length ? 'block' : 'none';
+    $('detail-taxes').textContent = morceaux.join(' · ');
+    const avance = parseFloat($('montant_avance').value) || 0;
+    $('reste').textContent = avance > 0 ? `Reste à encaisser : ${fmt(Math.max(t.ttc - avance, 0) + liv)}${liv > 0 ? ' (livraison comprise)' : ''}` : '';
+  }
+  function choisirMode(m) {
+    mode = m;
+    const pf = m === 'proforma';
+    $('action').value = m;
+    document.querySelectorAll('#seg-mode button').forEach(b => b.classList.toggle('actif', b.dataset.v === m));
+    $('titre-fenetre').textContent = pf ? (PF ? `Enregistrer la proforma ${PF.numero}` : 'Créer une proforma') : 'Finaliser la vente';
+    $('lbl-total').textContent = pf ? 'Total de la proforma' : 'Total à encaisser';
+    $('valider').textContent = pf ? '📄 Enregistrer la proforma' : '✓ Confirmer la vente';
+    $('zone-vente').style.display = pf ? 'none' : 'flex';
+    $('zone-validite').classList.toggle('cachee', !pf);
+  }
+  function choisirPaiement(v) {
+    $('statut_paiement').value = v;
+    document.querySelectorAll('#seg-paiement button').forEach(b => b.classList.toggle('actif', b.dataset.v === v));
+    $('zone-avance').classList.toggle('cachee', v !== 'avance');
+    if (v === 'avance') setTimeout(() => $('montant_avance').focus(), 50);
+    majTotaux();
+  }
+  $('continuer').onclick = () => { if (!panier.size) return;
+    const sansPrix = [...panier.values()].filter(l => !l.kitGroupe && !(l.prix > 0));
+    if (sansPrix.length) { prixEnEdition = sansPrix[0].cle; rendre(); toast(`Tapez le prix de « ${sansPrix[0].nom} » avant de continuer`, true); return; } choisirMode(mode); majTotaux(); fenetre.classList.add('ouvert'); };
+  const fermer = () => fenetre.classList.remove('ouvert');
+  $('fermer').onclick = fermer; $('retour').onclick = fermer;
+  fenetre.addEventListener('click', e => { if (e.target === fenetre) fermer(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') fermer(); });
+  document.querySelectorAll('#seg-mode button').forEach(b => b.onclick = () => choisirMode(b.dataset.v));
+  document.querySelectorAll('#seg-paiement button').forEach(b => b.onclick = () => choisirPaiement(b.dataset.v));
+  $('btn-taxes').onclick = () => { $('zone-taxes').classList.remove('cachee'); $('btn-taxes').classList.add('cachee'); $('taux_tva').focus(); };
+  ['taux_tva', 'taux_ca', 'frais_livraison', 'montant_avance'].forEach(id => $(id).addEventListener('input', majTotaux));
+  $('avec_livraison').onchange = () => { $('zone-livraison').classList.toggle('cachee', !$('avec_livraison').checked); $('zone-livraison').style.display = $('avec_livraison').checked ? 'flex' : ''; majTotaux(); };
+  $('modifier-date').onclick = e => { e.preventDefault(); $('ligne-date').classList.add('cachee'); $('date_vente').classList.remove('cachee'); $('date_vente').focus(); };
+  $('form-vente').addEventListener('submit', e => {
+    if (!panier.size) { e.preventDefault(); return; }
+    if (mode === 'vente' && $('statut_paiement').value === 'avance' && !(parseFloat($('montant_avance').value) > 0)) {
+      e.preventDefault(); toast('Indiquez le montant de l’avance', true); $('montant_avance').focus(); return;
+    }
+    $('valider').disabled = true;
+  });
+  // le champ date doit être de type datetime-local (le style global ne le couvre pas)
+  $('date_vente').style.cssText = 'font:inherit;padding:9px 12px;border:1px solid var(--bord);border-radius:10px;background:var(--champ);color:var(--texte);width:100%';
+
+  // ── Client ──
+  function choisirClient(c) {
+    $('client_id').value = c.id || '';
+    $('client_nom').value = c.nom || '';
+    if (c.telephone) $('client_telephone').value = c.telephone;
+    $('client_adresse').value = c.adresse || c.zone || '';
+    $('badge-client-txt').textContent = '✓ ' + c.nom + (c.id ? ' (client enregistré)' : '');
+    $('badge-client').style.display = 'flex';
+    $('suggestions').style.display = 'none'; $('cherche-client').value = '';
+  }
+  $('cherche-client').addEventListener('input', e => {
+    const n = normaliser(e.target.value);
+    const liste = n ? D.clients.filter(c => normaliser(c.nom + ' ' + (c.telephone || '')).includes(n)).slice(0, 8) : [];
+    $('suggestions').innerHTML = liste.map((c, i) => `<button type="button" data-i="${D.clients.indexOf(c)}"><strong>${echap(c.nom)}</strong>
+      <span class="muted">${c.id ? 'client enregistré' : echap(c.telephone || 'client de passage')}</span></button>`).join('');
+    $('suggestions').style.display = liste.length ? 'block' : 'none';
+  });
+  $('suggestions').addEventListener('mousedown', e => { const b = e.target.closest('[data-i]'); if (b) { e.preventDefault(); choisirClient(D.clients[+b.dataset.i]); } });
+  $('cherche-client').addEventListener('blur', () => setTimeout(() => { $('suggestions').style.display = 'none'; }, 150));
+  $('retirer-client').onclick = () => { $('client_id').value = ''; $('badge-client').style.display = 'none';
+    ['client_nom', 'client_telephone', 'client_adresse'].forEach(id => $(id).value = ''); };
+  $('client_nom').addEventListener('input', () => { if ($('client_id').value) { $('client_id').value = ''; $('badge-client').style.display = 'none'; } });
+
+  // ── Proforma ouverte en modification : on recharge son panier ──
+  if (PF) {
+    const groupes = {};
+    PF.lignes.forEach(l => {
+      if (l.kitGroupe && KITS[l.kitId]) { if (!groupes[l.kitGroupe]) { groupes[l.kitGroupe] = 1; ajouterKit(l.kitId, { groupe: l.kitGroupe, silencieux: true }); } }
+      else if (PAR_ID[l.produitId]) ajouter(l.produitId, { qte: l.quantite, prix: l.prix, silencieux: true });
+    });
+    if (PF.clientNom || PF.clientId) choisirClient({ id: PF.clientId, nom: PF.clientNom, telephone: PF.clientTel, adresse: PF.clientAdresse });
+    $('note').value = PF.note || '';
+    if (PF.avecLivraison) { $('avec_livraison').checked = true; $('avec_livraison').onchange(); $('frais_livraison').value = PF.fraisLivraison || ''; $('adresse_livraison').value = PF.adresseLivraison || ''; }
+    if (PF.valideJusquAu) $('valide_jusqu_au').value = PF.valideJusquAu;
+    if (PF.tauxTva || PF.tauxCa) { $('btn-taxes').onclick(); $('taux_tva').value = PF.tauxTva; $('taux_ca').value = PF.tauxCa; }
+  }
+  afficherGrille();
+  rendre();
+})();
+</script>
+{% endblock %}

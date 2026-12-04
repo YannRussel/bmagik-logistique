@@ -2,7 +2,7 @@
 {% block title %}{% if instance %}Modifier l'utilisateur{% else %}Nouvel utilisateur{% endif %}{% endblock %}
 {% block icone %}user-cog{% endblock %}
 {% block h1 %}{% if instance %}{{ instance|nom }}{% else %}Nouvel utilisateur{% endif %}{% endblock %}
-{% block sous_titre %}Choisissez le rôle ; pour un sous-contrôleur, cochez tous ses sites{% endblock %}
+{% block sous_titre %}{% if avec_controleurs %}Choisissez le rôle ; pour un sous-contrôleur, cochez tous ses clients{% else %}Super admin ou magasinier{% endif %}{% endblock %}
 
 {% block content %}
 <div class="carte" style="max-width:720px">
@@ -15,10 +15,10 @@
     {% for f in form %}{% if f.name != 'first_name' and f.name != 'last_name' %}
     {% if f.name == 'sites' %}
     <div class="champ" id="champ-sites">
-      <label>Sites contrôlés <span class="muted" id="nb-sites" style="font-weight:500"></span></label>
+      <label>Clients contrôlés <span class="muted" id="nb-sites" style="font-weight:500"></span></label>
       {% if sites_choix %}
       <div class="sites-outils">
-        <input type="search" id="cherche-site" placeholder="Rechercher un site…">
+        <input type="search" id="cherche-site" placeholder="Rechercher un client…">
         <button type="button" class="btn btn-petit" id="tout-cocher">Tout cocher</button>
         <button type="button" class="btn btn-petit" id="tout-decocher">Aucun</button>
       </div>
@@ -31,10 +31,10 @@
         </label>
         {% endfor %}
       </div>
-      <div class="aide">Un sous-contrôleur peut avoir autant de sites que nécessaire. Un site n'a qu'un sous-contrôleur :
-        si vous cochez un site marqué « actuellement : … », il passe à cette personne.</div>
+      <div class="aide">Un sous-contrôleur peut avoir autant de clients que nécessaire. Un client n'a qu'un sous-contrôleur :
+        si vous cochez un client marqué « actuellement : … », il passe à cette personne.</div>
       {% else %}
-      <div class="aide">Aucun site actif pour l'instant. Créez d'abord les sites dans le menu Sites.</div>
+      <div class="aide">Aucun client actif pour l'instant. Créez d'abord les clients dans le menu Clients.</div>
       {% endif %}
       {% for e in f.errors %}<div class="erreur">{{ e }}</div>{% endfor %}
     </div>
@@ -63,6 +63,7 @@
 (() => {
   // Les sites ne concernent que le sous-contrôleur
   const role = document.getElementById('id_role'), champ = document.getElementById('champ-sites');
+  if (!champ) return;
   const maj = () => champ.style.display = role.value === 'controleur' ? '' : 'none';
   role.addEventListener('change', maj); maj();
 

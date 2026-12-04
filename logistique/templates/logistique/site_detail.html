@@ -2,36 +2,36 @@
 {% block title %}{{ site.nom }}{% endblock %}
 {% block icone %}building{% endblock %}
 {% block h1 %}{{ site.nom }}{% endblock %}
-{% block sous_titre %}{{ site.get_type_site_display }}{% if site.zone %} · {{ site.zone }}{% endif %} · Contrôleur : {{ site.controleur|nom:"aucun" }}{% endblock %}
+{% block sous_titre %}{{ site.get_type_site_display }}{% if site.zone %} · {{ site.zone }}{% endif %}{% if avec_controleurs %} · Contrôleur : {{ site.controleur|nom:"aucun" }}{% endif %}{% endblock %}
 {% block topbar_extra %}{% include "logistique/_periode.html" %}{% endblock %}
 
 {% block content %}
 <div class="barre-actions">
   <a class="btn btn-primaire" href="{% url 'sortie_create' %}?site={{ site.pk }}"><i data-lucide="truck"></i> Envoyer des produits</a>
-  <a class="btn" href="{% url 'site_update' site.pk %}"><i data-lucide="pencil"></i> Modifier le site</a>
+  <a class="btn" href="{% url 'site_update' site.pk %}"><i data-lucide="pencil"></i> Modifier le client</a>
   {% if est_super_admin %}<a class="btn" href="{% url 'budget_dotation' %}"><i data-lucide="wallet"></i> Budget de dotation</a>{% endif %}
-  <a class="btn" href="{% url 'site_rapport' site.pk 'pdf' %}?{{ request.GET.urlencode }}" target="_blank"><i data-lucide="file-text"></i> Rapport du site (PDF)</a>
+  <a class="btn" href="{% url 'site_rapport' site.pk 'pdf' %}?{{ request.GET.urlencode }}" target="_blank"><i data-lucide="file-text"></i> Rapport du client (PDF)</a>
   <a class="btn" href="{% url 'site_rapport' site.pk 'xlsx' %}?{{ request.GET.urlencode }}"><i data-lucide="file-spreadsheet"></i> Excel</a>
-  <a class="btn" href="{% url 'site_list' %}">← Tous les sites</a>
+  <a class="btn" href="{% url 'site_list' %}">← Tous les clients</a>
 </div>
 
 <div class="grille g-4">
   <div class="carte kpi"><div class="ic {% if nb_alertes %}rouge{% else %}vert{% endif %}"><i data-lucide="gauge"></i></div>
-    <div><div class="lbl">Produits sous le seuil</div><div class="val">{{ nb_alertes }}</div><div class="det">sur ce site</div></div></div>
+    <div><div class="lbl">Produits sous le seuil</div><div class="val">{{ nb_alertes }}</div><div class="det">chez ce client</div></div></div>
   {% if est_super_admin %}
   <div class="carte kpi"><div class="ic vert"><i data-lucide="clipboard-list"></i></div>
     <div><div class="lbl">Dotation prévue / mois</div><div class="val"><span id="kpi-dot">{{ cout_dotation|espace }}</span> <small>FCFA</small></div><div class="det">d'après la liste · {{ nb_dotation }} produit{{ nb_dotation|pluralize }}</div></div></div>
   <div class="carte kpi"><div class="ic orange"><i data-lucide="wallet"></i></div>
     <div><div class="lbl">Coût reçu (après livraison)</div><div class="val">{{ valeur_recue|espace }} <small>FCFA</small></div><div class="det">{{ periode_libelle|lower }}</div></div></div>
-  <div class="carte kpi"><div class="ic bleu"><i data-lucide="pencil-line"></i></div>
-    <div><div class="lbl">Valeur utilisée</div><div class="val">{{ valeur_utilisee|espace }} <small>FCFA</small></div><div class="det">noté par le contrôleur</div></div></div>
+  {% if avec_controleurs %}<div class="carte kpi"><div class="ic bleu"><i data-lucide="pencil-line"></i></div>
+    <div><div class="lbl">Valeur utilisée</div><div class="val">{{ valeur_utilisee|espace }} <small>FCFA</small></div><div class="det">noté par le contrôleur</div></div></div>{% endif %}
   <div class="carte kpi"><div class="ic rouge"><i data-lucide="circle-alert"></i></div>
     <div><div class="lbl">Perdu en route</div><div class="val">{{ valeur_ecart|espace }} <small>FCFA</small></div><div class="det">envoyé non reçu</div></div></div>
   {% else %}
   <div class="carte kpi"><div class="ic bleu"><i data-lucide="truck"></i></div>
     <div><div class="lbl">Livraisons</div><div class="val">{{ sorties|length }}</div><div class="det">dernières sorties</div></div></div>
-  <div class="carte kpi"><div class="ic orange"><i data-lucide="bell-ring"></i></div>
-    <div><div class="lbl">Signalements</div><div class="val">{{ signalements|length }}</div><div class="det">récents</div></div></div>
+{% if avec_controleurs %}  <div class="carte kpi"><div class="ic orange"><i data-lucide="bell-ring"></i></div>
+    <div><div class="lbl">Signalements</div><div class="val">{{ signalements|length }}</div><div class="det">récents</div></div></div>{% endif %}
   {% endif %}
 </div>
 
@@ -39,11 +39,11 @@
   <div class="carte-tete"><h2><i data-lucide="package"></i> Liste de base, stock et seuils</h2>
     <span class="droite muted" style="font-size:12.5px">{{ nb_dotation }} produit{{ nb_dotation|pluralize }} dans la liste de base{% if est_super_admin %} · <strong>{{ cout_dotation|espace }} FCFA / mois</strong>{% endif %} ·
       <a href="{% url 'dotation_import' %}">importer depuis Excel</a></span></div>
-  <p class="muted" style="margin:-6px 0 12px;font-size:12.5px"><strong>Liste de base</strong> = ce qu'on livre normalement à ce site chaque mois.
-    Elle pré-remplit la demande mensuelle du contrôleur. Laisser vide pour retirer un produit. Seuil vide = seuil par défaut du produit.</p>
+  <p class="muted" style="margin:-6px 0 12px;font-size:12.5px"><strong>Liste de base</strong> = ce qu'on livre normalement à ce client chaque mois.
+    {% if avec_controleurs %}Elle pré-remplit la demande mensuelle du contrôleur. {% endif %}Laisser vide pour retirer un produit. Seuil vide = seuil par défaut du produit.</p>
   <form method="post" action="{% url 'seuils_site' site.pk %}">{% csrf_token %}
   <div class="table-wrap"><table>
-    <tr><th>Produit</th><th class="num">Liste de base / mois</th>{% if est_super_admin %}<th class="num">Prix unitaire</th><th class="num">Budget à prévoir</th>{% endif %}<th class="num">Sur site</th><th class="num">Seuil site</th><th>Statut</th>
+    <tr><th>Produit</th><th class="num">Liste de base / mois</th>{% if est_super_admin %}<th class="num">Prix unitaire</th><th class="num">Budget à prévoir</th>{% endif %}<th class="num">Chez le client</th><th class="num">Seuil client</th><th>Statut</th>
       <th class="num">Reçu</th><th class="num">Utilisé</th><th class="num">Écart</th>{% if est_super_admin %}<th class="num">Coût reçu</th>{% endif %}</tr>
     {% for ss in stock %}
     <tr {% if not ss.pk %}class="muted"{% endif %}>
@@ -65,6 +65,7 @@
   </form>
 </div>
 
+{% if avec_controleurs %}
 <div class="grille g-2">
   <div class="carte">
     <div class="carte-tete"><h2><i data-lucide="bar-chart-2"></i> Consommation par produit</h2><span class="droite muted">{{ periode_libelle }}</span></div>
@@ -78,8 +79,10 @@
     </ul>
   </div>
 </div>
+{% endif %}
 
 <div class="grille">
+  {% if avec_controleurs %}
   <div class="carte">
     <div class="carte-tete"><h2><i data-lucide="bell-ring"></i> Signalements</h2><a class="droite" href="{% url 'signalement_list' %}">Tous</a></div>
     <div class="table-wrap"><table>
@@ -88,8 +91,9 @@
       {% empty %}<tr><td class="vide">Aucun signalement.</td></tr>{% endfor %}
     </table></div>
   </div>
+  {% endif %}
   <div class="carte">
-    <div class="carte-tete"><h2><i data-lucide="truck"></i> Livraisons vers ce site</h2></div>
+    <div class="carte-tete"><h2><i data-lucide="truck"></i> Livraisons vers ce client</h2></div>
     {% include "logistique/_table_sorties.html" %}
   </div>
 </div>

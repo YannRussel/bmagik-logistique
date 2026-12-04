@@ -1,0 +1,24 @@
+{% extends "logistique/base.html" %}{% load relota %}
+{% block title %}Kits promo{% endblock %}
+{% block icone %}gift{% endblock %}
+{% block h1 %}Kits promotionnels{% endblock %}
+{% block sous_titre %}Plusieurs produits vendus ensemble à un prix réduit ; la remise est répartie sur chaque produit{% endblock %}
+{% block content %}
+{% include "logistique/ventes/_onglets_ventes.html" %}
+<div class="barre-actions"><a class="btn btn-primaire" href="{% url 'kit_create' %}"><i data-lucide="plus"></i> Nouveau kit</a></div>
+<div class="grille g-3">
+  {% for k in kits %}
+  <div class="carte" {% if not k.est_actif %}style="opacity:.6"{% endif %}>
+    <div class="carte-tete"><h2><i data-lucide="gift"></i> {{ k.nom }}</h2>{% if not k.est_actif %}<span class="badge b-annulee droite">désactivé</span>{% elif k.remise_pct %}<span class="badge b-avance droite">−{{ k.remise_pct }} %</span>{% endif %}</div>
+    {% if k.description %}<p class="muted" style="margin-top:0">{{ k.description }}</p>{% endif %}
+    <ul style="margin:0 0 10px;padding-left:18px">{% for l in k.lignes.all %}<li>{{ l.produit.nom }} × {{ l.quantite }} <span class="muted">({{ l.prix_normal_ligne|espace }} F)</span></li>{% endfor %}</ul>
+    <div style="margin-bottom:12px"><span class="muted" style="text-decoration:line-through">{{ k.prix_normal|espace }} F</span> → <strong style="font-size:18px">{{ k.prix_kit|fcfa }}</strong></div>
+    <div class="barre-actions" style="margin:0">
+      <a class="btn btn-petit" href="{% url 'kit_update' k.pk %}"><i data-lucide="pencil"></i> Modifier</a>
+      <form method="post" action="{% url 'kit_dupliquer' k.pk %}">{% csrf_token %}<button class="btn btn-petit" type="submit"><i data-lucide="copy"></i> Dupliquer</button></form>
+      <form method="post" action="{% url 'kit_supprimer' k.pk %}" onsubmit="return confirm('Supprimer le kit {{ k.nom|escapejs }} ?')">{% csrf_token %}<button class="btn btn-petit btn-danger" type="submit"><i data-lucide="trash-2"></i></button></form>
+    </div>
+  </div>
+  {% empty %}<div class="carte vide">Aucun kit. Créez-en un pour le proposer à la caisse.</div>{% endfor %}
+</div>
+{% endblock %}

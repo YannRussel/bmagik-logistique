@@ -2,7 +2,7 @@
 Email envoyé dès qu'un contrôleur confirme une réception.
 
 - Les super admins reçoivent la version AVEC les prix (valeur reçue, écart).
-- Les autres (magasinier, contrôleur, emails du site) reçoivent la version SANS les prix.
+- Les autres (magasinier, contrôleur, emails du client) reçoivent la version SANS les prix.
 """
 import logging
 
@@ -85,3 +85,15 @@ def envoyer_email_signalement(signalement_id):
         logger.info("Email de signalement envoyé (%s)", sig.pk)
     except Exception:
         logger.exception("Échec de l'envoi de l'email de signalement %s", signalement_id)
+
+
+def envoyer_email_annulation_vente(vente_id):
+    """Prévient les super admins qu'une vente a été annulée, avec la raison."""
+    from .models import Vente
+    try:
+        vente = Vente.objects.prefetch_related("lignes__produit").get(pk=vente_id)
+        lien = settings.SITE_URL.rstrip("/") + reverse("vente_detail", args=[vente.pk])
+        sujet = f"[Bmagik] Vente annulée — {vente.numero} ({vente.nom_client_display})"
+        _envoyer(sujet, {"vente": vente, "lien": lien}, _emails_super_admins(), modele="annulation_vente")
+    except Exception:
+        logger.exception("Échec de l'envoi de l'email d'annulation de la vente %s", vente_id)

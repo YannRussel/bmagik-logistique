@@ -106,6 +106,10 @@ try:
     if not DEBUG:
         # Compression + cache des fichiers statiques en production
         STORAGES["staticfiles"]["BACKEND"] = "whitenoise.storage.CompressedManifestStaticFilesStorage"
+    else:
+        # En local : toujours servir les fichiers à jour du dossier static/, jamais une vieille copie de staticfiles/
+        WHITENOISE_USE_FINDERS = True
+        WHITENOISE_AUTOREFRESH = True
 except ImportError:
     pass
 
@@ -160,3 +164,16 @@ LOGGING = {
     "handlers": {"console": {"class": "logging.StreamHandler"}},
     "loggers": {"logistique": {"handlers": ["console"], "level": "INFO"}},
 }
+# B.Magik : pas de contrôleurs chez les clients. Le magasinier ou le super admin confirme les livraisons,
+# et les pages des contrôleurs (stock chez le client, utilisations, demandes, signalements) sont cachées.
+# Mettre AVEC_CONTROLEURS=1 dans l'environnement pour les réactiver.
+AVEC_CONTROLEURS = os.environ.get("AVEC_CONTROLEURS") == "1"
+
+# Coordonnées imprimées sur les factures, proformas, tickets et bons de livraison des ventes
+ENTREPRISE_NOM = os.environ.get("ENTREPRISE_NOM", "B.Magik")
+ENTREPRISE_TELEPHONE = os.environ.get("ENTREPRISE_TELEPHONE", "")
+ENTREPRISE_ADRESSE = os.environ.get("ENTREPRISE_ADRESSE", "Brazzaville")
+ENTREPRISE_EMAIL = os.environ.get("ENTREPRISE_EMAIL", "")
+ENTREPRISE_NIU = os.environ.get("ENTREPRISE_NIU", "")
+ENTREPRISE_MODALITES_PAIEMENT = os.environ.get("ENTREPRISE_MODALITES_PAIEMENT", "Espèces - Chèque - Virement - Mobile Money")
+ENTREPRISE_BANQUE = os.environ.get("ENTREPRISE_BANQUE", "")

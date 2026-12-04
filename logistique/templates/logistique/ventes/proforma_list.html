@@ -1,0 +1,27 @@
+{% extends "logistique/base.html" %}{% load relota %}
+{% block title %}Proformas{% endblock %}
+{% block icone %}file-text{% endblock %}
+{% block h1 %}Proformas{% endblock %}
+{% block sous_titre %}Devis préparés à la caisse : le stock ne bouge qu'à la conversion en vente{% endblock %}
+{% block content %}
+{% include "logistique/ventes/_onglets_ventes.html" %}
+<div class="carte">
+  <form class="filtres" method="get" style="margin-bottom:12px">
+    <input type="search" name="q" value="{{ q }}" placeholder="N°, client, téléphone…">
+    <select name="statut"><option value="">Tous les statuts</option>{% for c, n in statuts %}<option value="{{ c }}" {% if statut == c %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+    <button class="btn btn-petit" type="submit">Filtrer</button>
+    <span class="espace"></span><a class="btn btn-primaire btn-petit" href="{% url 'caisse' %}"><i data-lucide="plus"></i> Nouvelle proforma (depuis la caisse)</a>
+  </form>
+  <div class="table-wrap"><table>
+    <tr><th>N°</th><th>Date</th><th>Client</th><th>Validité</th><th class="num">Total</th><th>Statut</th><th></th></tr>
+    {% for p in proformas %}
+    <tr><td class="fort"><a href="{% url 'proforma_detail' p.pk %}">{{ p.numero }}</a></td><td>{{ p.date_creation|date:"d/m/Y" }}</td>
+      <td>{{ p.nom_client_display }}</td>
+      <td>{% if p.valide_jusqu_au %}{{ p.valide_jusqu_au|date:"d/m/Y" }}{% if p.est_expiree and p.statut == 'en_cours' %} <span class="badge b-critique">expirée</span>{% endif %}{% else %}—{% endif %}</td>
+      <td class="num fort">{{ p.total_net|espace }}</td>
+      <td><span class="badge b-{{ p.statut }}">{{ p.get_statut_display }}</span>{% if p.vente %} <a href="{% url 'vente_detail' p.vente.pk %}">{{ p.vente.numero }}</a>{% endif %}</td>
+      <td class="num"><a href="{% url 'proforma_pdf' p.pk %}" title="PDF"><i data-lucide="download"></i></a></td></tr>
+    {% empty %}<tr><td colspan="7" class="vide">Aucune proforma. À la caisse, choisissez « Proforma » au moment de valider.</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endblock %}

@@ -5,9 +5,9 @@ L'appareil s'abonne une fois depuis la page « Alertes sur mon téléphone ». E
 arrivent même quand l'application est fermée, comme les notifications d'une appli classique.
 
 Qui reçoit quoi :
-  - Super admin + magasinier : signalements (manque, seuil du site atteint), stock du magasin
+  - Super admin + magasinier : signalements (manque, seuil du client atteint), stock du magasin
     qui passe sous le seuil, réceptions confirmées (surtout les incomplètes).
-  - Contrôleur : nouvelle livraison envoyée vers son site, livraison annulée.
+  - Contrôleur : nouvelle livraison envoyée vers son client, livraison annulée.
 
 Les clés VAPID (la « signature » de l'application auprès de Google/Apple/Mozilla) viennent des
 variables d'environnement VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY. En local, si elles manquent,
@@ -78,7 +78,7 @@ def ids_gestion():
 
 
 def ids_controleurs_site(site):
-    """Le sous-contrôleur du site + tous les contrôleurs généraux."""
+    """Le sous-contrôleur du client + tous les contrôleurs généraux."""
     User = get_user_model()
     ids = set(User.objects.filter(profil__role=Profil.CONTROLEUR_GENERAL, is_active=True).values_list("pk", flat=True))
     if site.controleur_id:

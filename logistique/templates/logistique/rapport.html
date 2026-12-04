@@ -1,8 +1,8 @@
 {% extends "logistique/base.html" %}{% load relota %}
-{% block title %}Coût par site{% endblock %}
+{% block title %}Coût par client{% endblock %}
 {% block icone %}wallet{% endblock %}
-{% block h1 %}Coût par site{% endblock %}
-{% block sous_titre %}Combien chaque site vous coûte en produits, et ce qui se perd en route — {{ periode_libelle }}{% endblock %}
+{% block h1 %}Coût par client{% endblock %}
+{% block sous_titre %}Combien chaque client vous coûte en produits, et ce qui se perd en route — {{ periode_libelle }}{% endblock %}
 
 {% block content %}
 <div class="barre-actions">
@@ -18,7 +18,7 @@
 
 <div class="grille g-4">
   <div class="carte kpi"><div class="ic orange"><i data-lucide="wallet"></i></div>
-    <div><div class="lbl">Coût total des sites</div><div class="val">{{ total_recu|espace }} <small>FCFA</small></div><div class="det">produits reçus et confirmés</div></div></div>
+    <div><div class="lbl">Coût total des clients</div><div class="val">{{ total_recu|espace }} <small>FCFA</small></div><div class="det">produits reçus et confirmés</div></div></div>
   <div class="carte kpi"><div class="ic rouge"><i data-lucide="circle-alert"></i></div>
     <div><div class="lbl">Pertes en route</div><div class="val">{{ total_ecart|espace }} <small>FCFA</small></div><div class="det">envoyé mais non reçu</div></div></div>
   <div class="carte kpi"><div class="ic bleu"><i data-lucide="truck"></i></div>
@@ -28,15 +28,15 @@
 </div>
 
 <div class="carte" style="margin-bottom:16px">
-  <div class="carte-tete"><h2><i data-lucide="bar-chart-3"></i> Coût et écart par site</h2></div>
+  <div class="carte-tete"><h2><i data-lucide="bar-chart-3"></i> Coût et écart par client</h2></div>
   <div class="chart-box"><canvas id="c-rapport"></canvas></div>
 </div>
 
 <div class="grille g-main">
   <div class="carte">
-    <div class="carte-tete"><h2><i data-lucide="table"></i> Détail par site</h2></div>
+    <div class="carte-tete"><h2><i data-lucide="table"></i> Détail par client</h2></div>
     <div class="table-wrap"><table>
-      <tr><th>Site</th><th class="num">Livraisons</th><th class="num">Articles reçus</th><th class="num">Valeur envoyée</th><th class="num">Coût (reçu)</th><th class="num">Écart</th><th class="num">Utilisé</th><th class="num">Part</th></tr>
+      <tr><th>Client</th><th class="num">Livraisons</th><th class="num">Articles reçus</th><th class="num">Valeur envoyée</th><th class="num">Coût (reçu)</th><th class="num">Écart</th><th class="num">Utilisé</th><th class="num">Part</th></tr>
       {% for d in data %}
       <tr><td class="fort"><a href="{% url 'site_detail' d.sortie__site %}?{{ request.GET.urlencode }}">{{ d.sortie__site__nom }}</a><div class="muted" style="font-weight:400;font-size:12px">{{ d.type }}</div></td>
         <td class="num">{{ d.livraisons }}</td><td class="num">{{ d.qte|espace }}</td>

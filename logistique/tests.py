@@ -9,6 +9,7 @@ from .services import (StockError, annuler_sortie, confirmer_reception, creer_so
                        entree_stock, noter_utilisation, signaler_manque)
 
 
+@override_settings(AVEC_CONTROLEURS=True)
 class FluxCompletTests(TestCase):
     def setUp(self):
         U = get_user_model()
@@ -109,6 +110,7 @@ class FluxCompletTests(TestCase):
         self.assertEqual(s.nb_articles, 5)
 
 
+@override_settings(AVEC_CONTROLEURS=True)
 class CoteSiteTests(TestCase):
     """Stock du site, seuils, utilisations, signalements, rôles."""
 
@@ -217,6 +219,7 @@ class CoteSiteTests(TestCase):
         self.assertEqual(self.client.get(reverse("user_list")).status_code, 302)
 
 
+@override_settings(AVEC_CONTROLEURS=True)
 class ImportExcelTests(TestCase):
     def setUp(self):
         U = get_user_model()
@@ -278,6 +281,7 @@ class ImportExcelTests(TestCase):
         self.assertContains(r, "pas un fichier Excel")
 
 
+@override_settings(AVEC_CONTROLEURS=True)
 class NotificationsTests(TestCase):
     """Alertes sur téléphone : on intercepte l'envoi réseau, mais signature + chiffrement sont réels."""
 
@@ -397,6 +401,7 @@ class NotificationsTests(TestCase):
 
 
 
+@override_settings(AVEC_CONTROLEURS=True)
 class ApprovisionnementTests(TestCase):
     """Contrôleur général / sous-contrôleurs, liste de base, demandes multi-lignes, fichier du mois."""
 
@@ -493,7 +498,7 @@ class ApprovisionnementTests(TestCase):
         buf = io.BytesIO(); wb.save(buf)
         self.client.force_login(self.mag)
         r = self.client.post(reverse("dotation_import"), {"fichier": SimpleUploadedFile("b.xlsx", buf.getvalue())})
-        self.assertContains(r, "importée pour 2 site")
+        self.assertContains(r, "importée pour 2 client")
         self.assertEqual(DotationSite.objects.filter(site=self.site1).count(), 2)
         # Erreur : site inconnu -> rien n'est importé
         ws.cell(row=6, column=1, value="Site fantôme"); ws.cell(row=6, column=2, value="Javel"); ws.cell(row=6, column=3, value=1)
@@ -515,7 +520,7 @@ class ApprovisionnementTests(TestCase):
         chu = next(l for l in lignes if l["site"] == self.site1)
         self.assertEqual((chu["nb_livraisons"], chu["envoye"], chu["recu"]), (2, 10, 5))
         wb = load_workbook(io.BytesIO(generer_excel_mois(oct_, avec_prix=True)))
-        self.assertEqual(wb.sheetnames, ["Récapitulatif", "Par site et produit", "Livraisons", "Demandes"])
+        self.assertEqual(wb.sheetnames, ["Récapitulatif", "Par client et produit", "Livraisons", "Demandes"])
         self.assertEqual(wb["Livraisons"].max_row, 3 + 3)  # 3 lignes de produits sur 2 bons
         # Le magasinier n'a pas les prix dans son fichier
         self.client.force_login(self.mag)
@@ -527,6 +532,7 @@ class ApprovisionnementTests(TestCase):
         self.assertEqual(self.client.get(reverse("appro_mois")).status_code, 302)
 
 
+@override_settings(AVEC_CONTROLEURS=True)
 class EntreeFournisseurTests(TestCase):
     """Bon d'entrée à plusieurs lignes, nouveaux produits, fournisseurs, inventaire."""
 
@@ -633,6 +639,7 @@ class EntreeFournisseurTests(TestCase):
         self.assertEqual(MouvementStock.objects.filter(type=MouvementStock.AJUSTEMENT).count(), 1)  # seulement l'écart
 
 
+@override_settings(AVEC_CONTROLEURS=True)
 class ExportsTests(TestCase):
     """PDF et Excel : mouvements (avec dates), état du stock, bons, mois."""
 
@@ -694,6 +701,7 @@ class ExportsTests(TestCase):
         self.assertEqual(self.client.get(reverse("stock_export", args=["xlsx"])).status_code, 302)
 
 
+@override_settings(AVEC_CONTROLEURS=True)
 class RapportSiteTests(TestCase):
     def setUp(self):
         U = get_user_model()
@@ -737,3 +745,203 @@ class RapportSiteTests(TestCase):
         self.client.force_login(self.mag)
         wb = load_workbook(io.BytesIO(self.client.get(reverse("mouvement_export", args=["xlsx"]) + f"?site={self.braza.pk}").content))
         self.assertEqual(wb.active.max_row, 4 + 1 + 1)
+
+
+class ChargementBmagikTests(TestCase):
+    """Chargement de l'inventaire de départ et des sorties de décembre vers Ets Raïna Elota."""
+
+    def test_chargement_complet_puis_refus(self):
+        from django.core.management import call_command
+        from django.core.management.base import CommandError
+        from io import StringIO
+
+        call_command("charger_donnees_bmagik", stdout=StringIO())
+        self.assertEqual(Produit.objects.filter(reference__regex=r"^(PR|MAT|CON|EQ|EMB)-").count(), 153)
+        client = Site.objects.get(nom="Ets Raïna Elota")
+        self.assertEqual(client.sorties.count(), 4)
+        self.assertEqual(sum(s.nb_articles for s in client.sorties.all()), 255)
+        self.assertFalse(Produit.objects.filter(stock__lt=0).exists())
+        # inventaire 327 DNO Fraise, 4 sortis
+        self.assertEqual(Produit.objects.get(reference="PR-017").stock, 323)
+        # PA Mangue : 34 comptés, 6 en dotation + 2 le 02/12
+        self.assertEqual(Produit.objects.get(reference="PR-037").stock, 26)
+        # Article absent de l'inventaire : régularisé puis sorti
+        self.assertEqual(Produit.objects.get(nom="Papier toilette").stock, 0)
+        self.assertTrue(all(s.statut == Sortie.RECUE for s in client.sorties.all()))
+        self.assertEqual(sum(client.stocks.values_list("quantite", flat=True)), 255)
+
+        out = StringIO()
+        call_command("charger_donnees_bmagik", "--si-vide", stdout=out)
+        self.assertIn("rien à charger", out.getvalue())
+        with self.assertRaises(CommandError):
+            call_command("charger_donnees_bmagik", stdout=StringIO())
+        self.assertEqual(Sortie.objects.count(), 4)
+
+    def test_prix_importes_appliques_aux_livraisons_sans_prix(self):
+        from django.core.management import call_command
+        from io import BytesIO, StringIO
+        from openpyxl import load_workbook
+        from .importation import generer_modele, importer_produits
+
+        call_command("charger_donnees_bmagik", stdout=StringIO())
+        stock_avant = Produit.objects.get(reference="PR-017").stock
+        wb = load_workbook(BytesIO(generer_modele()))
+        ws = wb["Produits"]
+        for i, v in enumerate(["PR-017", "DNO Fraise", "Produit d'entretien", "bidon", 6000, None, 10], start=1):
+            ws.cell(3, i, v)
+        buf = BytesIO()
+        wb.save(buf)
+        buf.seek(0)
+        importer_produits(buf, None)
+        p = Produit.objects.get(reference="PR-017")
+        self.assertEqual((p.prix_unitaire, p.stock), (6000, stock_avant))
+        self.assertEqual(set(p.lignes_sortie.values_list("prix_unitaire", flat=True)), {6000})
+
+
+class SansControleursTests(TestCase):
+    """B.Magik : seulement super admin et magasinier ; le magasinier confirme les livraisons."""
+
+    def setUp(self):
+        from django.contrib.auth.models import User
+        self.mag = User.objects.create_user("mag2", password="x")
+        Profil.objects.create(user=self.mag, role=Profil.MAGASINIER)
+        self.site = Site.objects.create(nom="Client A")
+        self.p = Produit.objects.create(nom="Savon", prix_unitaire=100)
+        entree_stock(self.p, 10, self.mag)
+        self.client.force_login(self.mag)
+
+    def test_magasinier_confirme_et_pages_cachees(self):
+        s = creer_sortie(self.site, [(self.p.pk, 4)], self.mag)
+        r = self.client.get(reverse("reception", args=[s.pk]))
+        self.assertEqual(r.status_code, 200)
+        ligne = s.lignes.get()
+        r = self.client.post(reverse("reception", args=[s.pk]), {f"recu_{ligne.pk}": "on", f"qte_{ligne.pk}": "4"})
+        self.assertRedirects(r, reverse("sortie_detail", args=[s.pk]))
+        s.refresh_from_db()
+        self.assertEqual(s.statut, Sortie.RECUE)
+        for nom in ("demande_list", "signalement_list", "mon_stock", "utilisation_create"):
+            self.assertEqual(self.client.get(reverse(nom)).status_code, 404, nom)
+        page = self.client.get(reverse("dashboard")).content.decode()
+        self.assertNotIn("Signalements", page)
+        self.assertIn("Livraisons à confirmer", page)
+
+    def test_roles_proposes(self):
+        from .forms import UtilisateurForm
+        f = UtilisateurForm()
+        self.assertEqual([c for c, _ in f.fields["role"].choices], [Profil.SUPER_ADMIN, Profil.MAGASINIER])
+        self.assertNotIn("sites", f.fields)
+
+
+class VentesTests(TestCase):
+    """Caisse, paiements, annulation, livraison différée, proformas, kits, documents."""
+
+    def setUp(self):
+        from django.contrib.auth.models import User
+        self.mag = User.objects.create_user("vendeur", password="x", first_name="Awa")
+        Profil.objects.create(user=self.mag, role=Profil.MAGASINIER)
+        self.savon = Produit.objects.create(nom="Savon 5 L", prix_vente=6000, montant_reduction=500, prix_unitaire=4000)
+        self.gants = Produit.objects.create(nom="Gants", prix_vente=1000, unite="paire")
+        entree_stock(self.savon, 10, self.mag)
+        entree_stock(self.gants, 2, self.mag)
+        self.client.force_login(self.mag)
+
+    def _vendre(self, **extra):
+        data = {"action": "vente", "produit_id": [self.savon.pk, self.gants.pk], "quantite": ["3", "5"],
+                "promo_activee": ["1", "0"], "prix_unitaire": ["6000", "1000"], "kit_id": ["", ""],
+                "kit_groupe": ["", ""], "a_livrer": ["0", "1"], "statut_paiement": "paye",
+                "client_nom": "Mme Okemba", "client_telephone": "066000000"}
+        data.update(extra)
+        return self.client.post(reverse("caisse"), data)
+
+    def test_vente_payee_promo_et_rupture(self):
+        from .models import Vente
+        r = self._vendre()
+        v = Vente.objects.get()
+        self.assertRedirects(r, reverse("vente_ticket", args=[v.pk]) + "?imprimer=1", fetch_redirect_response=False)
+        self.assertEqual(v.total, 3 * 5500 + 5 * 1000)   # promo appliquée sur le savon
+        self.assertEqual(v.statut_paiement, Vente.PAYE)
+        self.assertEqual(v.encaissements.get().montant, v.total_ttc)
+        self.savon.refresh_from_db(); self.gants.refresh_from_db()
+        self.assertEqual((self.savon.stock, self.gants.stock), (7, 0))   # jamais négatif
+        self.assertTrue(v.a_articles_en_attente)
+        ligne = v.lignes.get(produit=self.gants)
+        self.client.post(reverse("ligne_vente_livrer", args=[ligne.pk]))
+        self.assertFalse(v.a_articles_en_attente)
+        for nom in ("vente_ticket", "vente_facture", "vente_detail", "vente_facture_pdf", "vente_bon_livraison_pdf"):
+            self.assertEqual(self.client.get(reverse(nom, args=[v.pk])).status_code, 200, nom)
+        for nom in ("caisse", "vente_list", "journal_ventes", "suivi_clients", "proforma_list", "kit_list",
+                    "export_ventes_excel"):
+            self.assertEqual(self.client.get(reverse(nom)).status_code, 200, nom)
+
+    def test_avance_taxes_encaissement_et_annulation(self):
+        from decimal import Decimal
+        from .models import MouvementStock, Vente
+        self._vendre(statut_paiement="avance", montant_avance="5000", taux_tva="18", taux_ca="5",
+                     promo_activee=["0", "0"], a_livrer=["0", "0"], quantite=["2", "1"])
+        v = Vente.objects.get()
+        self.assertEqual(v.total, Decimal("13000"))
+        self.assertEqual(v.montant_tva, Decimal("2340.00"))
+        self.assertEqual(v.montant_ca, Decimal("117.00"))     # C.A sur la TVA
+        self.assertEqual(v.reste_a_payer, Decimal("15457.00") - 5000)
+        self.client.post(reverse("vente_encaisser", args=[v.pk]), {"tout": "1"})
+        v.refresh_from_db()
+        self.assertEqual((v.statut_paiement, v.reste_a_payer), (Vente.PAYE, 0))
+        r = self.client.post(reverse("vente_annuler", args=[v.pk]), {"motif": ""})
+        v.refresh_from_db()
+        self.assertEqual(v.statut, Vente.VALIDEE)  # raison obligatoire
+        self.client.post(reverse("vente_annuler", args=[v.pk]), {"motif": "Erreur de saisie"})
+        v.refresh_from_db(); self.savon.refresh_from_db(); self.gants.refresh_from_db()
+        self.assertEqual(v.statut, Vente.ANNULEE)
+        self.assertEqual((self.savon.stock, self.gants.stock), (10, 2))
+        self.assertEqual(MouvementStock.objects.filter(type=MouvementStock.ANNULATION_VENTE).count(), 2)
+
+    def test_proforma_sans_stock_puis_conversion(self):
+        from .models import Proforma, Vente
+        self._vendre(action="proforma", a_livrer=["0", "0"], quantite=["2", "1"], prix_unitaire=["5800", "1000"],
+                     promo_activee=["0", "0"])
+        pf = Proforma.objects.get()
+        self.savon.refresh_from_db()
+        self.assertEqual(self.savon.stock, 10)
+        self.assertEqual(pf.total, 2 * 5800 + 1000)   # prix négocié gardé
+        self.assertEqual(self.client.get(reverse("proforma_pdf", args=[pf.pk])).status_code, 200)
+        self.assertEqual(self.client.get(reverse("caisse") + f"?proforma={pf.pk}").status_code, 200)
+        self.client.post(reverse("proforma_convertir", args=[pf.pk]), {"statut_paiement": "non_paye"})
+        pf.refresh_from_db(); self.savon.refresh_from_db()
+        self.assertEqual(pf.statut, Proforma.CONVERTIE)
+        self.assertEqual(self.savon.stock, 8)
+        self.assertEqual(pf.vente.statut_paiement, Vente.NON_PAYE)
+        self.assertContains(self.client.get(reverse("suivi_clients")), "Mme Okemba")
+
+    def test_kit(self):
+        from .models import Kit, Vente
+        self.client.post(reverse("kit_create"), {"nom": "Pack ménage", "prix_kit": "6000", "est_actif": "on",
+                                                 "produit": [self.savon.pk, self.gants.pk], "quantite": ["1", "2"]})
+        kit = Kit.objects.get()
+        self.assertEqual((kit.prix_normal, kit.remise_montant), (8000, 2000))
+        self._vendre(produit_id=[self.savon.pk, self.gants.pk], quantite=["1", "2"], promo_activee=["0", "0"],
+                     prix_unitaire=["4500", "750"], kit_id=[kit.pk, kit.pk], kit_groupe=["g1", "g1"],
+                     a_livrer=["0", "0"])
+        v = Vente.objects.get()
+        self.assertEqual(v.total, 6000)
+        self.assertEqual(len(v.lignes_affichage), 1)
+
+    def test_prix_zero_refuse_et_import_prix_vente(self):
+        from io import BytesIO
+        from openpyxl import load_workbook
+        from .importation import generer_modele, importer_produits
+        from .models import Vente
+        sans_prix = Produit.objects.create(nom="Sans prix")
+        entree_stock(sans_prix, 3, self.mag)
+        r = self._vendre(produit_id=[sans_prix.pk], quantite=["1"], prix_unitaire=["0"], promo_activee=["0"],
+                         kit_id=[""], kit_groupe=[""], a_livrer=["0"])
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(Vente.objects.exists())
+        sans_prix.refresh_from_db()
+        self.assertEqual(sans_prix.stock, 3)
+        wb = load_workbook(BytesIO(generer_modele()))
+        for i, v in enumerate([sans_prix.reference, "Sans prix", "Consommable", "unité", 0, None, 10, 2500], start=1):
+            wb["Produits"].cell(3, i, v)
+        buf = BytesIO(); wb.save(buf); buf.seek(0)
+        importer_produits(buf, None)
+        sans_prix.refresh_from_db()
+        self.assertEqual((sans_prix.prix_vente, sans_prix.stock), (2500, 3))

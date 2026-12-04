@@ -2,7 +2,7 @@
 {% block title %}Tableau de bord{% endblock %}
 {% block icone %}bar-chart-3{% endblock %}
 {% block h1 %}Tableau de bord logistique{% endblock %}
-{% block sous_titre %}Suivi des stocks, des sorties et des réceptions sur les sites{% endblock %}
+{% block sous_titre %}Suivi des stocks, des sorties et des réceptions chez les clients{% endblock %}
 {% block topbar_extra %}{% include "logistique/_periode.html" %}{% endblock %}
 
 {% block content %}
@@ -13,17 +13,23 @@
   <a href="{% url 'produit_list' %}?cat=alertes" class="carte kpi" style="color:inherit;text-decoration:none"><div class="ic rouge"><i data-lucide="triangle-alert"></i></div>
     <div><div class="lbl">Articles en alerte</div><div class="val">{{ nb_alertes }}</div>
       <div class="det">références sous le seuil</div></div></a>
+{% if avec_controleurs %}
   <a href="{% url 'demande_list' %}" class="carte kpi" style="color:inherit;text-decoration:none"><div class="ic rouge"><i data-lucide="clipboard-list"></i></div>
     <div><div class="lbl">À traiter</div><div class="val">{{ nb_demandes_attente|add:nb_signalements }}</div>
       <div class="det">{{ nb_demandes_attente }} demande{{ nb_demandes_attente|pluralize }} · {{ nb_signalements }} signalement{{ nb_signalements|pluralize }}</div></div></a>
-{% if est_super_admin %}
-  <a href="{% url 'rapport' %}?periode={{ periode }}" class="carte kpi" style="color:inherit;text-decoration:none"><div class="ic orange"><i data-lucide="wallet"></i></div>
-    <div><div class="lbl">Coût des sites</div><div class="val">{{ valeur_consommee|espace }} <small>FCFA</small></div>
-      <div class="det">{{ periode_libelle|lower }}</div></div></a>
   {% else %}
   <a href="{% url 'reception_list' %}" class="carte kpi" style="color:inherit;text-decoration:none"><div class="ic bleu"><i data-lucide="truck"></i></div>
+    <div><div class="lbl">Livraisons à confirmer</div><div class="val">{{ nb_attente }}</div>
+      <div class="det">envoyées, pas encore confirmées</div></div></a>
+  {% endif %}
+{% if est_super_admin %}
+  <a href="{% url 'rapport' %}?periode={{ periode }}" class="carte kpi" style="color:inherit;text-decoration:none"><div class="ic orange"><i data-lucide="wallet"></i></div>
+    <div><div class="lbl">Coût des clients</div><div class="val">{{ valeur_consommee|espace }} <small>FCFA</small></div>
+      <div class="det">{{ periode_libelle|lower }}</div></div></a>
+  {% elif avec_controleurs %}
+  <a href="{% url 'reception_list' %}" class="carte kpi" style="color:inherit;text-decoration:none"><div class="ic bleu"><i data-lucide="truck"></i></div>
     <div><div class="lbl">Livraisons non confirmées</div><div class="val">{{ nb_attente }}</div>
-      <div class="det">en attente du contrôleur</div></div></a>
+      <div class="det">{% if avec_controleurs %}en attente du contrôleur{% else %}à confirmer{% endif %}</div></div></a>
   {% endif %}
 </div>
 
@@ -39,18 +45,18 @@
   <div class="carte">
     <div class="carte-tete"><h2><i data-lucide="zap"></i> Actions rapides</h2></div>
     <div class="actions-rapides">
-      <a href="{% url 'sortie_create' %}"><i data-lucide="truck"></i> Nouvelle sortie vers un site</a>
+      <a href="{% url 'sortie_create' %}"><i data-lucide="truck"></i> Nouvelle sortie vers un client</a>
       <a href="{% url 'entree_create' %}"><i data-lucide="package-plus"></i> Nouvelle entrée de stock</a>
       <a href="{% url 'produit_create' %}"><i data-lucide="plus-circle"></i> Nouveau produit</a>
-      <a href="{% url 'site_create' %}"><i data-lucide="map-pin"></i> Nouveau site</a>
-      {% if est_super_admin %}<a href="{% url 'rapport' %}"><i data-lucide="wallet"></i> Voir le coût par site</a>{% endif %}
+      <a href="{% url 'site_create' %}"><i data-lucide="map-pin"></i> Nouveau client</a>
+      {% if est_super_admin %}<a href="{% url 'rapport' %}"><i data-lucide="wallet"></i> Voir le coût par client</a>{% endif %}
     </div>
   </div>
 </div>
 
 {% if est_super_admin and chart_sites.labels %}
 <div class="carte" style="margin-bottom:16px">
-  <div class="carte-tete"><h2><i data-lucide="wallet"></i> Ce que coûte chaque site</h2>
+  <div class="carte-tete"><h2><i data-lucide="wallet"></i> Ce que coûte chaque client</h2>
     <span class="droite"><span class="muted">{{ periode_libelle }}</span> <a href="{% url 'rapport' %}?periode={{ periode }}">Détail →</a></span></div>
   <div class="chart-box petit"><canvas id="c-sites"></canvas></div>
 </div>
@@ -72,7 +78,7 @@
   <div class="carte">
     <div class="carte-tete"><h2><i data-lucide="truck"></i> En attente de réception</h2><a class="droite" href="{% url 'reception_list' %}">Voir tout</a></div>
     <div class="table-wrap"><table>
-      <tr><th>Site</th><th class="num">Articles</th><th>Envoyé</th></tr>
+      <tr><th>Client</th><th class="num">Articles</th><th>Envoyé</th></tr>
       {% for s in en_attente %}
       <tr><td><a href="{% url 'sortie_detail' s.pk %}"><i data-lucide="map-pin" style="width:14px;height:14px;vertical-align:-2px"></i> {{ s.site.nom }}</a></td>
         <td class="num">{{ s.nb_articles }}</td>
@@ -80,6 +86,7 @@
       {% empty %}<tr><td colspan="3" class="vide">Toutes les livraisons sont confirmées.</td></tr>{% endfor %}
     </table></div>
   </div>
+  {% if avec_controleurs %}
   <div class="carte">
     <div class="carte-tete"><h2><i data-lucide="clipboard-list"></i> Demandes et signalements</h2><a class="droite" href="{% url 'demande_list' %}">Voir tout</a></div>
     <table>
@@ -93,6 +100,7 @@
       {% empty %}{% if not demandes_attente %}<tr><td class="vide">Rien à traiter 👍</td></tr>{% endif %}{% endfor %}
     </table>
   </div>
+  {% endif %}
 </div>
 </div>
 
@@ -103,7 +111,7 @@
 <script>
   const conso = data('d-conso');
   APP.barres(document.getElementById('c-conso'), conso.labels, [{ data: conso.values, backgroundColor: APP.vert, _brand: true }],
-             { titre: 'Quantité utilisée sur les sites' });
+             { titre: 'Quantité utilisée chez les clients' });
   const courbe = data('d-courbe');
   new Chart(document.getElementById('c-courbe'), {
     type: 'line',

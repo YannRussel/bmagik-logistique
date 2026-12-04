@@ -29,7 +29,7 @@
   <div class="carte">
     <div class="carte-tete"><h2><i data-lucide="package"></i> Produits demandés</h2></div>
     <div class="table-wrap"><table>
-      <tr><th>Produit</th><th class="num">Demandé</th><th class="num">Liste de base</th><th class="num">Reste sur site</th>{% if peut_gerer %}<th class="num">Dispo magasin</th>{% endif %}</tr>
+      <tr><th>Produit</th><th class="num">Demandé</th><th class="num">Liste de base</th><th class="num">Reste chez le client</th>{% if peut_gerer %}<th class="num">Dispo magasin</th>{% endif %}</tr>
       {% for l in lignes %}
       <tr><td class="fort">{{ l.produit.nom }} <span class="muted" style="font-weight:400">({{ l.produit.unite }})</span></td>
         <td class="num fort">{{ l.quantite }}</td>

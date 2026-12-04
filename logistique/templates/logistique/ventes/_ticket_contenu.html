@@ -1,0 +1,48 @@
+{% load relota %}<div class="ticket{% if coupe %} coupe{% endif %}">
+  <div class="exemplaire">{{ exemplaire }}</div>
+  <div class="centre gras" style="font-size:15px">{{ entreprise.nom|upper }}</div>
+  {% if entreprise.adresse %}<div class="centre">{{ entreprise.adresse }}</div>{% endif %}
+  {% if entreprise.telephone %}<div class="centre">Tél : {{ entreprise.telephone }}</div>{% endif %}
+  <div class="sep"></div>
+  <div>Ticket : <span class="gras">{{ vente.numero }}</span></div>
+  <div>Date : {{ vente.date_vente|date:"d/m/Y H:i" }}</div>
+  <div>Client : {{ vente.nom_client_display }}</div>
+  {% if vente.client_telephone %}<div>Tél : {{ vente.client_telephone }}</div>{% endif %}
+  {% if vente.vendeur %}<div>Vendeur : {{ vente.vendeur|nom }}</div>{% endif %}
+  {% if vente.statut == "annulee" %}<div class="centre gras" style="font-size:14px;margin-top:4px">*** VENTE ANNULÉE ***</div>{% endif %}
+  <div class="sep"></div>
+  <table>
+    {% for l in lignes %}
+    <tr><td colspan="2" class="gras">{{ l.nom }}{% if l.est_kit %} [KIT]{% endif %}</td></tr>
+    <tr><td>{% if l.est_kit %}1 kit{% else %}{{ l.quantite }} × {{ l.prix_applique|espace }}{% if l.reduction_activee %} (promo){% endif %}{% endif %}</td>
+      <td class="d">{{ l.sous_total|espace }}</td></tr>
+    {% endfor %}
+  </table>
+  <div class="sep"></div>
+  <table>
+    {% if vente.avec_livraison %}<tr><td>Articles</td><td class="d">{{ vente.total_ttc|espace }} F</td></tr>
+    <tr><td>Livraison (livreur)</td><td class="d">{{ vente.montant_livraison|espace }} F</td></tr>{% endif %}
+    <tr class="total"><td>TOTAL</td><td class="d">{{ vente.montant_client|espace }} F</td></tr>
+    <tr><td>Paiement</td><td class="d gras">{{ vente.get_statut_paiement_display|upper }}</td></tr>
+    {% if vente.statut_paiement != "paye" %}
+    <tr><td>Versé</td><td class="d">{{ vente.montant_encaisse|espace }} F</td></tr>
+    <tr><td class="gras">À encaisser</td><td class="d gras">{{ vente.reste_client|espace }} F</td></tr>{% endif %}
+  </table>
+  {% if vente.a_articles_en_attente %}<div class="sep"></div><div class="gras">À livrer plus tard :</div>
+    {% for l in vente.lignes.all %}{% if l.a_livrer and not l.livre %}<div>- {{ l.produit.nom }} × {{ l.quantite }}</div>{% endif %}{% endfor %}{% endif %}
+  {% if vente.avec_livraison and vente.adresse_livraison %}<div class="sep"></div><div>Livraison : {{ vente.adresse_livraison }}</div>{% endif %}
+  {% if resume %}
+  <div class="sep"></div>
+  <div class="gras">Résumé du {{ vente.date_vente|date:"d/m/Y" }}</div>
+  <table>
+    <tr><td>Ventes</td><td class="d">{{ jour.nb }}</td></tr>
+    <tr><td>Vendu</td><td class="d">{{ jour.vendu|espace }} F</td></tr>
+    <tr><td>Encaissé</td><td class="d">{{ jour.encaisse|espace }} F</td></tr>
+    {% if jour.livraisons %}<tr><td>Livraisons (livreur)</td><td class="d">{{ jour.livraisons|espace }} F</td></tr>{% endif %}
+    <tr class="total"><td>Net en caisse</td><td class="d">{{ jour.encaisse|espace }} F</td></tr>
+  </table>
+  {% else %}
+  <div class="sep"></div>
+  <div class="centre">Merci pour votre achat !</div>
+  {% endif %}
+</div>

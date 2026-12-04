@@ -1,13 +1,13 @@
 {% load relota %}RELOTA LOGISTIQUE — Réception {% if sortie.statut == 'recue' %}complète{% else %}partielle{% endif %}
 
-Site : {{ sortie.site.nom }}
+Client : {{ sortie.site.nom }}
 Bon : {{ sortie.numero }}
 Confirmé le {{ sortie.date_reception|date:"d/m/Y à H:i" }} par {{ sortie.recu_par|nom }}
 
 Produits reçus :
 {% for l in lignes %}- {{ l.produit.nom }} : {{ l.quantite_recue }} / {{ l.quantite_envoyee }}{% if avec_prix %} ({{ l.valeur_recue|fcfa }}){% endif %}
 {% endfor %}{% if avec_prix %}
-Coût pour le site : {{ sortie.valeur_recue|fcfa }}{% if sortie.valeur_ecart %}
+Coût pour le client : {{ sortie.valeur_recue|fcfa }}{% if sortie.valeur_ecart %}
 Écart (envoyé non reçu) : {{ sortie.valeur_ecart|fcfa }}{% endif %}
 {% endif %}{% if sortie.commentaire_reception %}
 Commentaire : {{ sortie.commentaire_reception }}

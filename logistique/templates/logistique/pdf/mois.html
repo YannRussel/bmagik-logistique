@@ -11,9 +11,9 @@
   <div class="k"><div class="l">Reçu</div><div class="v">{{ totaux.recu|espace }}</div></div>
   {% if avec_prix %}<div class="k"><div class="l">Valeur reçue</div><div class="v">{{ totaux.valeur|fcfa }}</div></div>{% endif %}
 </div>
-<h2>Par site</h2>
+<h2>Par client</h2>
 <table>
-  <thead><tr><th>Site</th><th>Sous-contrôleur</th><th class="num">Demandes</th><th class="num">Livraisons</th><th class="num">Liste de base</th><th class="num">Demandé</th><th class="num">Envoyé</th><th class="num">Reçu</th><th class="num">Reçu − base</th>{% if avec_prix %}<th class="num">Valeur reçue</th>{% endif %}</tr></thead>
+  <thead><tr><th>Client</th><th>Sous-contrôleur</th><th class="num">Demandes</th><th class="num">Livraisons</th><th class="num">Liste de base</th><th class="num">Demandé</th><th class="num">Envoyé</th><th class="num">Reçu</th><th class="num">Reçu − base</th>{% if avec_prix %}<th class="num">Valeur reçue</th>{% endif %}</tr></thead>
   <tbody>
   {% for l in lignes %}<tr><td class="fort">{{ l.site.nom }}</td><td class="muted">{{ l.site.controleur|nom:"—" }}</td><td class="num">{{ l.nb_demandes }}</td><td class="num">{{ l.nb_livraisons }}</td>
     <td class="num">{{ l.base|default:"—" }}</td><td class="num">{{ l.demande }}</td><td class="num">{{ l.envoye }}</td><td class="num fort">{{ l.recu }}</td>
@@ -23,7 +23,7 @@
 </table>
 <h2>Livraisons du mois</h2>
 <table>
-  <thead><tr><th>N° bon</th><th>Site</th><th>Date de sortie</th><th>Produits</th><th class="num">Envoyé</th><th class="num">Reçu</th><th>Statut</th></tr></thead>
+  <thead><tr><th>N° bon</th><th>Client</th><th>Date de sortie</th><th>Produits</th><th class="num">Envoyé</th><th class="num">Reçu</th><th>Statut</th></tr></thead>
   <tbody>{% for s in sorties %}<tr><td class="fort">{{ s.numero }}</td><td>{{ s.site.nom }}</td><td>{{ s.date_sortie|date:"d/m/Y" }}</td>
     <td class="muted">{% for l in s.lignes.all %}{{ l.produit.nom }} ×{{ l.quantite_envoyee }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
     <td class="num">{{ s.nb_articles }}</td><td class="num">{% if not s.est_en_attente %}{{ s.nb_recus }}{% endif %}</td><td>{{ s.get_statut_display }}</td></tr>{% endfor %}</tbody>

@@ -148,3 +148,46 @@ class DemandeApproAdmin(admin.ModelAdmin):
 class DotationSiteAdmin(admin.ModelAdmin):
     list_display = ("site", "produit", "quantite")
     list_filter = ("site",)
+
+# ── Ventes directes ──
+from .models import EncaissementVente, Kit, LigneKit, LigneProforma, LigneVente, Proforma, Vente  # noqa: E402
+
+
+class LigneVenteInline(admin.TabularInline):
+    model = LigneVente
+    extra = 0
+
+
+class EncaissementInline(admin.TabularInline):
+    model = EncaissementVente
+    extra = 0
+
+
+@admin.register(Vente)
+class VenteAdmin(admin.ModelAdmin):
+    list_display = ("numero", "date_vente", "client_nom", "client", "statut", "statut_paiement")
+    list_filter = ("statut", "statut_paiement")
+    search_fields = ("client_nom", "client_telephone")
+    inlines = [LigneVenteInline, EncaissementInline]
+
+
+class LigneProformaInline(admin.TabularInline):
+    model = LigneProforma
+    extra = 0
+
+
+@admin.register(Proforma)
+class ProformaAdmin(admin.ModelAdmin):
+    list_display = ("numero", "date_creation", "client_nom", "statut")
+    inlines = [LigneProformaInline]
+
+
+class LigneKitInline(admin.TabularInline):
+    model = LigneKit
+    extra = 1
+
+
+@admin.register(Kit)
+class KitAdmin(admin.ModelAdmin):
+    list_display = ("nom", "prix_kit", "est_actif")
+    inlines = [LigneKitInline]

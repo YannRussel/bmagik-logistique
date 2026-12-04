@@ -1,7 +1,7 @@
 {% load relota %}
 <div class="infos">
-  <div class="bloc"><div class="l">Site</div><div class="v">{{ d.site.nom }}</div><div class="muted">{{ d.site.get_type_site_display }}{% if d.site.zone %} · {{ d.site.zone }}{% endif %}</div></div>
-  <div class="bloc"><div class="l">Sous-contrôleur</div><div class="v">{{ d.site.controleur|nom:"Contrôleur général" }}</div></div>
+  <div class="bloc"><div class="l">Client</div><div class="v">{{ d.site.nom }}</div><div class="muted">{{ d.site.get_type_site_display }}{% if d.site.zone %} · {{ d.site.zone }}{% endif %}</div></div>
+  {% if avec_controleurs %}<div class="bloc"><div class="l">Sous-contrôleur</div><div class="v">{{ d.site.controleur|nom:"Contrôleur général" }}</div></div>{% endif %}
   <div class="bloc"><div class="l">Période</div><div class="v">{{ libelle }}</div></div>
 </div>
 <div class="resume">
@@ -9,12 +9,12 @@
   <div class="k"><div class="l">Articles reçus</div><div class="v">{{ d.totaux.recu|espace }}</div></div>
   <div class="k"><div class="l">Articles utilisés</div><div class="v">{{ d.totaux.utilise|espace }}</div></div>
   <div class="k"><div class="l">Perdu en route</div><div class="v">{{ d.totaux.ecart|espace }}</div></div>
-  {% if avec_prix %}<div class="k"><div class="l">Coût du site (reçu)</div><div class="v">{{ d.totaux.valeur_recue|fcfa }}</div></div>{% endif %}
+  {% if avec_prix %}<div class="k"><div class="l">Coût du client (reçu)</div><div class="v">{{ d.totaux.valeur_recue|fcfa }}</div></div>{% endif %}
 </div>
 
 <h2>Par produit</h2>
 <table>
-  <thead><tr><th>Produit</th><th>Unité</th><th class="num">Liste de base</th><th class="num">Demandé</th><th class="num">Envoyé</th><th class="num">En route</th><th class="num">Reçu</th><th class="num">Perdu</th><th class="num">Utilisé</th><th class="num">Stock sur site</th>{% if avec_prix %}<th class="num">Valeur reçue</th>{% endif %}</tr></thead>
+  <thead><tr><th>Produit</th><th>Unité</th><th class="num">Liste de base</th><th class="num">Demandé</th><th class="num">Envoyé</th><th class="num">En route</th><th class="num">Reçu</th><th class="num">Perdu</th><th class="num">Utilisé</th><th class="num">Stock chez le client</th>{% if avec_prix %}<th class="num">Valeur reçue</th>{% endif %}</tr></thead>
   <tbody>
   {% for c in d.lignes %}
   <tr><td class="fort">{{ c.produit.nom }}</td><td>{{ c.produit.unite }}</td><td class="num">{{ c.base|default:"—" }}</td><td class="num">{{ c.demande|default:"" }}</td>

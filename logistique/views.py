@@ -25,7 +25,7 @@ from .forms import AjustementForm, EntreeForm, FournisseurForm, ProduitForm, Sig
 from . import notifications as notif
 from .models import (BonEntree, Fournisseur, DemandeAppro, DotationSite, LigneEntree, LigneSortie, PushAbonnement, premier_du_mois, MouvementStock, Produit, Profil, Signalement, Site, Sortie, StockSite,
                      Utilisation)
-from .permissions import (CONTROLEUR, CONTROLEUR_GENERAL, CONTROLEURS, GESTION, SUPER_ADMIN, peut_receptionner,
+from .permissions import (pages_controleurs, avec_controleurs, roles_disponibles, CONTROLEUR, CONTROLEUR_GENERAL, CONTROLEURS, GESTION, SUPER_ADMIN, peut_receptionner,
                           role_de, role_requis, sites_visibles)
 from .services import (StockError, creer_entree, faire_inventaire, creer_demande, definir_dotation, refuser_demande, ajuster_stock, annuler_sortie, confirmer_reception, creer_sortie,
                        definir_seuil_site, entree_stock, noter_utilisation, signaler_manque, traiter_signalement)
@@ -109,7 +109,7 @@ def sites_du_controleur(user):
 
 
 def stock_site_complet(site):
-    """Tous les produits actifs avec leur quantité et seuil sur ce site (0 si jamais livré)."""
+    """Tous les produits actifs avec leur quantité et seuil chez ce client (0 si jamais livré)."""
     existants = {s.produit_id: s for s in StockSite.objects.filter(site=site).select_related("produit")}
     lignes = []
     for p in Produit.objects.filter(actif=True).order_by("nom"):
@@ -119,7 +119,7 @@ def stock_site_complet(site):
 
 
 def alertes_par_site():
-    """{site_id: nombre de produits sous le seuil} — seulement pour les produits déjà présents sur le site."""
+    """{site_id: nombre de produits sous le seuil} — seulement pour les produits déjà présents chez le client."""
     res = defaultdict(int)
     for ss in StockSite.objects.select_related("produit").filter(produit__actif=True):
         if ss.statut != "ok":
@@ -450,7 +450,7 @@ def modele_excel(request):
 
 @role_requis(*GESTION)
 def dotation_import(request):
-    """Import de la liste de base (dotation mensuelle) de chaque site depuis Excel."""
+    """Import de la liste de base (dotation mensuelle) de chaque client depuis Excel."""
     resultat, erreurs = None, []
     if request.method == "POST":
         fichier = request.FILES.get("fichier")
@@ -459,7 +459,7 @@ def dotation_import(request):
         else:
             try:
                 resultat = importer_dotations(fichier)
-                messages.success(request, f"Liste de base importée pour {len(resultat)} site(s).")
+                messages.success(request, f"Liste de base importée pour {len(resultat)} client(s).")
             except ErreurImport as e:
                 erreurs = e.erreurs
     return render(request, "logistique/dotation_import.html", {
@@ -532,7 +532,7 @@ def mouvement_export(request, fmt):
         "mouvements": mouvements, "periode": libelle,
         "filtre_type": dict(MouvementStock.TYPES).get(f["type"], ""),
         "filtre_produit": " · ".join(x for x in [f["produit"].nom if f["produit"] else "",
-                                                  f"site {f['site'].nom}" if f["site"] else ""] if x),
+                                                  f"client {f['site'].nom}" if f["site"] else ""] if x),
         "total_entrees": sum(m.quantite for m in mouvements if m.type == MouvementStock.ENTREE),
         "total_sorties": -sum(m.quantite for m in mouvements if m.type == MouvementStock.SORTIE),
         "total_ajust": sum(m.quantite for m in mouvements if m.type in (MouvementStock.AJUSTEMENT, MouvementStock.RETOUR)),
@@ -567,7 +567,7 @@ def _periode_rapport(request):
 
 @login_required
 def site_rapport(request, pk, fmt):
-    """Rapport d'un site : PDF ou Excel."""
+    """Rapport d'un client : PDF ou Excel."""
     role = role_de(request.user)
     if role is None:
         return redirect("dashboard")
@@ -585,7 +585,7 @@ def site_rapport(request, pk, fmt):
 
 @login_required
 def sites_rapport(request, fmt):
-    """Tous les sites visibles, un chapitre (PDF) ou un onglet (Excel) par site."""
+    """Tous les clients visibles, un chapitre (PDF) ou un onglet (Excel) par client."""
     role = role_de(request.user)
     if role is None:
         return redirect("dashboard")
@@ -618,6 +618,7 @@ def entree_pdf(request, pk):
 
 
 @login_required
+@pages_controleurs
 def demande_pdf(request, pk):
     d = get_object_or_404(demandes_visibles(request.user), pk=pk)
     dotation = dict(DotationSite.objects.filter(site=d.site).values_list("produit_id", "quantite"))
@@ -700,7 +701,7 @@ def site_form(request, pk=None):
     form = SiteForm(request.POST or None, instance=site)
     if request.method == "POST" and form.is_valid():
         s = form.save()
-        messages.success(request, f"Site « {s.nom} » enregistré.")
+        messages.success(request, f"Client « {s.nom} » enregistré.")
         return redirect("site_detail", pk=s.pk)
     return render(request, "logistique/site_form.html", {"page": "sites", "form": form, "site": site})
 
@@ -755,7 +756,7 @@ def site_detail(request, pk):
 
 @role_requis(*GESTION)
 def seuils_site(request, pk):
-    """Enregistre les seuils produit par produit pour un site."""
+    """Enregistre les seuils produit par produit pour un client."""
     site = get_object_or_404(Site, pk=pk)
     if request.method == "POST":
         # Liste de base (dotation mensuelle)
@@ -780,7 +781,7 @@ def seuils_site(request, pk):
             if existe is None or existe.seuil != seuil:
                 definir_seuil_site(site, p, seuil)
                 n += 1
-        messages.success(request, "Liste de base et seuils du site enregistrés.")
+        messages.success(request, "Liste de base et seuils du client enregistrés.")
     return redirect("site_detail", pk=pk)
 
 
@@ -846,7 +847,7 @@ def sortie_create(request):
         lignes = list(zip(request.POST.getlist("produit"), request.POST.getlist("quantite")))
         lignes = [(p, q) for p, q in lignes if p and q]
         if not site:
-            messages.error(request, "Choisissez un site.")
+            messages.error(request, "Choisissez un client.")
         else:
             try:
                 sortie = creer_sortie(site, lignes, request.user, request.POST.get("note", ""),
@@ -855,7 +856,8 @@ def sortie_create(request):
                 messages.success(
                     request,
                     f"Sortie {sortie.numero} créée (approvisionnement de {sortie.mois:%m/%Y}). "
-                    + (f"{ctrl} doit maintenant confirmer la réception." if ctrl
+                    + ("Confirmez la livraison quand le client a reçu les produits." if not avec_controleurs()
+                       else f"{ctrl} doit maintenant confirmer la réception." if ctrl
                        else "Le contrôleur général doit confirmer la réception."),
                 )
                 return redirect("sortie_detail", pk=sortie.pk)
@@ -875,6 +877,8 @@ def sortie_detail(request, pk):
     sortie = get_object_or_404(sorties_visibles(request.user), pk=pk)
     return render(request, "logistique/sortie_detail.html", {
         "page": "receptions" if role_de(request.user) in CONTROLEURS else "sorties", "sortie": sortie,
+        "lignes": sortie.lignes.select_related("produit"),
+        "peut_receptionner": peut_receptionner(request.user, sortie.site),
     })
 
 
@@ -884,7 +888,8 @@ def reception(request, pk):
     role = role_de(request.user)
     sortie = get_object_or_404(sorties_visibles(request.user), pk=pk)
     if not peut_receptionner(request.user, sortie.site):
-        messages.error(request, "Seul le contrôleur de ce site (ou le contrôleur général) peut confirmer la réception.")
+        messages.error(request, "Seul le magasinier ou le super admin peut confirmer la livraison." if not avec_controleurs()
+                       else "Seul le contrôleur de ce client (ou le contrôleur général) peut confirmer la réception.")
         return redirect("sortie_detail", pk=pk)
     if not sortie.est_en_attente:
         messages.info(request, "Cette livraison a déjà été traitée.")
@@ -931,6 +936,7 @@ def _site_choisi(request, sites):
 
 
 @login_required
+@pages_controleurs
 def mon_stock(request):
     role = role_de(request.user)
     if role in GESTION:
@@ -951,16 +957,17 @@ def mon_stock(request):
 
 
 @login_required
+@pages_controleurs
 def utilisation_create(request):
     """Le contrôleur note ce qui a été utilisé (plusieurs produits d'un coup)."""
     role = role_de(request.user)
     if role not in CONTROLEURS:
-        messages.info(request, "Les utilisations sont notées par le contrôleur du site.")
+        messages.info(request, "Les utilisations sont notées par le contrôleur du client.")
         return redirect("dashboard")
     sites = sites_du_controleur(request.user)
     site = _site_choisi(request, sites)
     if not site:
-        messages.error(request, "Aucun site ne vous est affecté.")
+        messages.error(request, "Aucun client ne vous est affecté.")
         return redirect("reception_list")
     stock = list(StockSite.objects.filter(site=site, produit__actif=True, quantite__gt=0)
                  .select_related("produit").order_by("produit__nom"))
@@ -991,6 +998,7 @@ def utilisation_create(request):
 
 
 @login_required
+@pages_controleurs
 def signalement_list(request):
     role = role_de(request.user)
     if role is None:
@@ -1007,6 +1015,7 @@ def signalement_list(request):
 
 
 @login_required
+@pages_controleurs
 def signalement_create(request):
     """Ancien « signaler un manque » : c'est maintenant une demande complémentaire à plusieurs lignes."""
     from urllib.parse import urlencode
@@ -1018,6 +1027,7 @@ def signalement_create(request):
 
 
 @role_requis(*GESTION)
+@pages_controleurs
 def signalement_traiter(request, pk):
     sig = get_object_or_404(Signalement, pk=pk)
     if request.method == "POST":
@@ -1046,7 +1056,7 @@ def user_list(request):
 @role_requis(SUPER_ADMIN)
 def user_form(request, pk=None):
     instance = get_object_or_404(User, pk=pk) if pk else None
-    initial = {"role": Profil.CONTROLEUR, "is_active": True}
+    initial = {"role": Profil.CONTROLEUR if avec_controleurs() else Profil.MAGASINIER, "is_active": True}
     if instance:
         initial = {
             "first_name": instance.first_name, "last_name": instance.last_name, "username": instance.username,
@@ -1069,7 +1079,7 @@ def user_form(request, pk=None):
                 u.is_staff = d["role"] == SUPER_ADMIN  # accès aux Paramètres
                 u.save()
                 Profil.objects.update_or_create(user=u, defaults={"role": d["role"], "telephone": d["telephone"]})
-                choisis = d["sites"] if d["role"] == CONTROLEUR else Site.objects.none()
+                choisis = d.get("sites") if d["role"] == CONTROLEUR else Site.objects.none()
                 Site.objects.filter(controleur=u).exclude(pk__in=[s.pk for s in choisis]).update(controleur=None)
                 Site.objects.filter(pk__in=[s.pk for s in choisis]).update(controleur=u)
             messages.success(request, f"Utilisateur « {u.get_full_name() or u.username} » enregistré.")
@@ -1146,7 +1156,7 @@ def rapport_export(request):
     w = csv.writer(response, delimiter=";")
     w.writerow([f"Période : {libelle}"])
     if detail:
-        w.writerow(["Site", "Produit", "Qté envoyée", "Qté reçue", "Valeur reçue (FCFA)", "Écart (FCFA)"])
+        w.writerow(["Client", "Produit", "Qté envoyée", "Qté reçue", "Valeur reçue (FCFA)", "Écart (FCFA)"])
         rows = (
             lignes_recues(debut, fin).values("sortie__site__nom", "produit__nom")
             .annotate(env=Sum("quantite_envoyee"), rec=Sum("quantite_recue"), v=VALEUR, ve=VALEUR_ENVOYEE)
@@ -1156,7 +1166,7 @@ def rapport_export(request):
             w.writerow([r["sortie__site__nom"], r["produit__nom"], r["env"], r["rec"], r["v"] or 0,
                         (r["ve"] or 0) - (r["v"] or 0)])
     else:
-        w.writerow(["Site", "Type", "Livraisons", "Articles reçus", "Valeur envoyée (FCFA)",
+        w.writerow(["Client", "Type", "Livraisons", "Articles reçus", "Valeur envoyée (FCFA)",
                     "Valeur reçue (FCFA)", "Écart / perte (FCFA)", "Valeur utilisée (FCFA)"])
         for d in _rapport_sites(debut, fin):
             w.writerow([d["sortie__site__nom"], d["type"], d["livraisons"], d["qte"], d["valeur_envoyee"] or 0,
@@ -1171,7 +1181,7 @@ def manifest(request):
     return JsonResponse({
         "name": "Bmagik",
         "short_name": "Bmagik",
-        "description": "Stocks, livraisons et sites",
+        "description": "Stocks, livraisons et clients",
         "start_url": "/",
         "scope": "/",
         "display": "standalone",
@@ -1299,6 +1309,7 @@ def demandes_visibles(user):
 
 
 @login_required
+@pages_controleurs
 def demande_list(request):
     if role_de(request.user) is None:
         return redirect("dashboard")
@@ -1312,13 +1323,14 @@ def demande_list(request):
 
 
 @login_required
+@pages_controleurs
 def demande_create(request):
     role = role_de(request.user)
     if role is None:
         return redirect("dashboard")
     sites = sites_du_controleur(request.user)
     if not sites.exists():
-        messages.error(request, "Aucun site ne vous est attribué.")
+        messages.error(request, "Aucun client ne vous est attribué.")
         return redirect("reception_list")
     site = _site_choisi(request, sites)
     type_d = request.POST.get("type") or request.GET.get("type") or DemandeAppro.MENSUELLE
@@ -1360,6 +1372,7 @@ def demande_create(request):
 
 
 @login_required
+@pages_controleurs
 def demande_detail(request, pk):
     d = get_object_or_404(demandes_visibles(request.user), pk=pk)
     lignes = list(d.lignes.select_related("produit"))
@@ -1377,6 +1390,7 @@ def demande_detail(request, pk):
 
 
 @role_requis(*GESTION)
+@pages_controleurs
 def demande_refuser(request, pk):
     d = get_object_or_404(DemandeAppro, pk=pk)
     if request.method == "POST":
@@ -1439,7 +1453,7 @@ def appro_mois_excel(request):
 
 @role_requis(SUPER_ADMIN)
 def budget_dotation(request):
-    """Prix total à prévoir pour chaque site d'après sa liste de base, pour le mois choisi.
+    """Prix total à prévoir pour chaque client d'après sa liste de base, pour le mois choisi.
     Fonctionne même si rien n'a encore été livré."""
     mois = _lire_mois(request.GET.get("mois"), premier_du_mois())
 

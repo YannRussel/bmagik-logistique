@@ -1,24 +1,24 @@
-# Relota Logistique — Établissement Raïna Elota
+# B.Magik Logistique — dépôt central et livraisons aux clients
 
-Application Django de gestion du stock central et des livraisons vers les **sites** (résidences, hôpitaux, bureaux, centres commerciaux…).
+Application Django de gestion du stock central et des livraisons vers les **clients** (résidences, hôpitaux, bureaux, centres commerciaux…).
 
 ## Le principe
 
-1. **Le magasinier** fait une *sortie* du dépôt vers un site (menu « Sorties vers sites »).
+1. **Le magasinier** fait une *sortie* du dépôt vers un client (menu « Sorties vers clients »).
    Le stock central baisse tout de suite. La livraison est « en attente de réception ».
-2. **Le contrôleur du site**, sur son téléphone, ouvre « Mes réceptions », coche les produits
+2. **Le contrôleur du client**, sur son téléphone, ouvre « Mes réceptions », coche les produits
    réellement reçus (et corrige la quantité si besoin), puis confirme.
 3. À la confirmation, **un email part automatiquement** avec la liste des produits reçus :
    - les super admins reçoivent la version **avec les prix** (coût et écart) ;
-   - le magasinier, le contrôleur et les emails du site reçoivent la version **sans les prix**.
+   - le magasinier, le contrôleur et les emails du client reçoivent la version **sans les prix**.
 4. Chaque ligne garde le **prix du produit au moment de la sortie**. Le super admin voit donc dans
-   « Coût par site » combien chaque site lui coûte, et combien s'est **perdu en route**
+   « Coût par client » combien chaque client lui coûte, et combien s'est **perdu en route**
    (envoyé mais pas reçu). Export CSV possible (résumé ou détail par produit).
 
-5. Ce qui est reçu entre dans le **stock du site**. Le contrôleur **note ses utilisations**
-   (« Noter mes utilisations »), ce qui fait baisser le stock du site.
+5. Ce qui est reçu entre dans le **stock du client**. Le contrôleur **note ses utilisations**
+   (« Noter mes utilisations »), ce qui fait baisser le stock du client.
 6. Chaque produit a **deux seuils** : un **au magasin** (alerte quand le dépôt se vide) et un
-   **côté site** (modifiable site par site dans la fiche du site). Quand le stock d'un site passe
+   **côté client** (modifiable client par client dans la fiche du client). Quand le stock d'un client passe
    sous son seuil, un **signalement** est créé automatiquement et le magasin reçoit un email.
 7. Le contrôleur peut aussi **signaler un manque** lui-même. Une réception incomplète crée aussi
    un signalement. Depuis un signalement, le magasinier clique sur « Réapprovisionner » : la sortie
@@ -26,6 +26,44 @@ Application Django de gestion du stock central et des livraisons vers les **site
 
 Si une sortie est faite par erreur, le magasinier peut l'**annuler** tant que le contrôleur
 ne l'a pas confirmée : les produits reviennent en stock.
+
+## Ventes directes (caisse, factures, proformas)
+
+Repris du système de vente INHPE, avec le design B.Magik (menu « Caisse » et « Ventes & factures ») :
+- **Caisse** : recherche ou scan du code-barres, grille des produits par catégorie, kits promo, panier avec
+  prix modifiable pour la vente (prix négocié), prix promo, article « à livrer plus tard ». Une vente n'est jamais
+  bloquée par le stock : le stock du magasin descend au plus à 0 et l'article est marqué à livrer.
+- **Validation** : payé / non payé / avance, TVA et C.A (C.A calculé sur la TVA, sur la facture), livraison payée
+  par le client pour le livreur, date modifiable, client enregistré (les clients B.Magik) ou client de passage.
+- **Documents** : ticket de caisse 80 mm (exemplaire client + magasin avec le résumé du jour), facture à l'écran
+  et en PDF, bon de livraison PDF, proforma PDF.
+- **Après la vente** : encaisser le reste, marquer un article remis, annuler (raison obligatoire, stock remis,
+  email aux super admins).
+- **Proformas** : ne touchent pas au stock ; modifiables depuis la caisse ; converties en vente en un clic.
+- **Journal** par jour / semaine / mois, export Excel, **suivi des clients** (ce qu'ils doivent), **kits**.
+- Coordonnées imprimées sur les documents : variables d'environnement `ENTREPRISE_TELEPHONE`,
+  `ENTREPRISE_ADRESSE`, `ENTREPRISE_EMAIL`, `ENTREPRISE_NIU`, `ENTREPRISE_BANQUE`, `ENTREPRISE_MODALITES_PAIEMENT`.
+- Le prix de vente se règle sur la fiche produit, ou par l'import produits (colonne « Prix de vente »).
+
+## Rôles
+
+Pas de contrôleurs chez les clients (`AVEC_CONTROLEURS` désactivé) : seulement **super admin** et **magasinier**.
+Le magasinier ou le super admin confirme les livraisons (menu « Livraisons à confirmer »).
+
+## Données de départ (inventaire + sorties de décembre 2026)
+
+`python manage.py charger_donnees_bmagik` charge, en une seule fois et tout ou rien :
+- l'inventaire du magasin (`logistique/donnees/Inventaire_produits_et_materiel.xlsx`, 153 articles, références
+  PR-/MAT-/CON-/EQ-/EMB-, prix à 0 en attendant les vrais prix) ;
+- le client **Ets Raïna Elota** et ses 4 bons de sortie de décembre
+  (`logistique/donnees/Sorties_stock_decembre_2026.xlsx`), marqués « Reçus » : tout a été livré au client.
+
+L'inventaire a été compté **avant** ces sorties : elles sont donc déduites du stock. Les articles sortis mais
+absents de l'inventaire sont créés à part et régularisés (leur stock retombe à 0).
+`build.sh` lance la commande avec `--si-vide` : elle ne fait rien si la base contient déjà des produits.
+
+Prix : remplir le fichier d'import produits (Stocks → Importer) avec les prix ; la colonne stock laissée vide ne
+change pas le stock. Les livraisons enregistrées avec un prix à 0 prennent alors le nouveau prix.
 
 ## Entrées fournisseurs, fournisseurs et inventaire
 
@@ -46,45 +84,45 @@ ne l'a pas confirmée : les produits reviennent en stock.
 
 | Document | Où | Formats |
 |---|---|---|
-| Mouvements de stock (période, dates précises, type, article, site livré) | Mouvements | PDF, Excel |
+| Mouvements de stock (période, dates précises, type, article, client livré) | Mouvements | PDF, Excel |
 | État du stock du magasin | Stocks | PDF, Excel |
-| Bon de livraison (avec signatures magasinier / livreur / site) | Détail d'une sortie | PDF |
+| Bon de livraison (avec signatures magasinier / livreur / client) | Détail d'une sortie | PDF |
 | Bon d'entrée fournisseur | Détail d'une entrée | PDF |
 | Demande d'approvisionnement | Détail d'une demande | PDF |
-| Approvisionnements du mois (tous sites) | Approvisionnements du mois | PDF, Excel |
-| **Rapport d'un site** (par produit, livraisons, utilisations, demandes) | Fiche du site, liste des sites, ligne du mois, « Stock de mon site » | PDF, Excel |
-| **Rapport par site** (une page / un onglet par site) | Sites, Approvisionnements du mois | PDF, Excel |
-| Coût par site | Coût par site | CSV |
+| Approvisionnements du mois (tous clients) | Approvisionnements du mois | PDF, Excel |
+| **Rapport d'un client** (par produit, livraisons, utilisations, demandes) | Fiche du client, liste des clients, ligne du mois, « Stock de mon client » | PDF, Excel |
+| **Rapport par client** (une page / un onglet par client) | Clients, Approvisionnements du mois | PDF, Excel |
+| Coût par client | Coût par client | CSV |
 
 Les montants (valeur du stock, prix sur le bon de livraison) n'apparaissent que pour le super admin.
-Un sous-contrôleur ne peut sortir que les rapports de ses propres sites. Les quantités « en route »
+Un sous-contrôleur ne peut sortir que les rapports de ses propres clients. Les quantités « en route »
 (livraison pas encore confirmée) ne sont jamais comptées comme perdues.
 Les PDF utilisent WeasyPrint (déjà dans requirements.txt).
 
 ## Demandes d'approvisionnement et liste de base
 
-- **Liste de base** : pour chaque site, les produits et quantités livrés normalement chaque mois.
-  Elle se remplit dans la fiche du site (colonne « Liste de base / mois ») ou par Excel :
-  Sites → « Liste de base (Excel) » (le fichier téléchargé contient les listes actuelles ;
+- **Liste de base** : pour chaque client, les produits et quantités livrés normalement chaque mois.
+  Elle se remplit dans la fiche du client (colonne « Liste de base / mois ») ou par Excel :
+  Clients → « Liste de base (Excel) » (le fichier téléchargé contient les listes actuelles ;
   on le modifie et on le réimporte).
 - **Demande d'approvisionnement** (contrôleurs) : menu « Demander des produits ». On ajoute
   autant de lignes que nécessaire et on envoie tout d'un coup.
-  - « Approvisionnement du mois » : pré-rempli avec la liste de base du site (à partir du 20, le
+  - « Approvisionnement du mois » : pré-rempli avec la liste de base du client (à partir du 20, le
     mois proposé est le mois suivant).
   - « Complément / urgence » : seulement les produits qui manquent.
 - Le magasin reçoit la demande (Demandes → « Préparer ») : la sortie est pré-remplie, et la
   demande passe en « Servie ».
 - **Plusieurs livraisons dans le mois** : chaque sortie est rattachée à un mois
   d'approvisionnement. Menu « Approvisionnements du mois » → « Générer le fichier Excel du mois »
-  (récapitulatif par site, détail par produit, chaque livraison, chaque demande).
+  (récapitulatif par client, détail par produit, chaque livraison, chaque demande).
 
 ## Alertes sur téléphone / tablette
 
 Relota s'installe comme une appli (icône sur l'écran d'accueil) et envoie des **notifications même
 quand l'appli est fermée** :
-- super admin et magasinier : manque signalé, seuil d'un site atteint, stock du magasin bas ou
+- super admin et magasinier : manque signalé, seuil d'un client atteint, stock du magasin bas ou
   critique, réception incomplète ou confirmée ;
-- contrôleur : livraison qui part vers son site, livraison annulée.
+- contrôleur : livraison qui part vers son client, livraison annulée.
 
 Chacun active les alertes une fois par appareil : menu **« Alertes sur mon téléphone »** →
 **« Activer les alertes sur cet appareil »**, puis « Envoyer une alerte de test ».
@@ -99,13 +137,13 @@ Chacun active les alertes une fois par appareil : menu **« Alertes sur mon tél
 
 | Rôle | Ce qu'il voit / fait |
 |---|---|
-| Super admin | Tout : prix, valeur du stock, coût par site, utilisateurs et rôles |
-| Magasinier | Stocks, entrées, sorties, sites, seuils, traitement des signalements — **pas** les montants |
-| Contrôleur général | **Tous les sites** : réceptionner, noter les utilisations, demander des produits, fichier du mois |
-| Sous-contrôleur | Seulement **les sites qui lui sont attribués** : réceptionner, noter ses utilisations, demander des produits |
+| Super admin | Tout : prix, valeur du stock, coût par client, utilisateurs et rôles |
+| Magasinier | Stocks, entrées, sorties, clients, seuils, traitement des signalements — **pas** les montants |
+| Contrôleur général | **Tous les clients** : réceptionner, noter les utilisations, demander des produits, fichier du mois |
+| Sous-contrôleur | Seulement **les clients qui lui sont attribués** : réceptionner, noter ses utilisations, demander des produits |
 
 Les comptes et les rôles se gèrent dans **Utilisateurs & rôles** (super admin). Pour un contrôleur,
-on coche directement les sites qu'il contrôle.
+on coche directement les clients qu'il contrôle.
 
 ## Lancer en local
 
@@ -157,8 +195,8 @@ réactiver ses alertes.
 
 ```
 logistique/
-  models.py      Produit, Site, Sortie (+ LigneSortie), MouvementStock, Profil,
-                 StockSite (stock + seuil par site), Utilisation, Signalement
+  models.py      Produit, Client, Sortie (+ LigneSortie), MouvementStock, Profil,
+                 StockSite (stock + seuil par client), Utilisation, Signalement
   services.py    toutes les opérations de stock (entrée, sortie, réception, annulation, ajustement,
                  utilisations, seuils, signalements)
   emails.py      emails de réception (avec / sans prix) et de signalement

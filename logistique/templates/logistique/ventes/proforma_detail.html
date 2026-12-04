@@ -1,0 +1,40 @@
+{% extends "logistique/base.html" %}{% load relota static %}
+{% block title %}{{ proforma.numero }}{% endblock %}
+{% block icone %}file-text{% endblock %}
+{% block h1 %}Proforma {{ proforma.numero }}{% endblock %}
+{% block sous_titre %}{{ proforma.nom_client_display }} · <span class="badge b-{{ proforma.statut }}">{{ proforma.get_statut_display }}</span>{% if proforma.est_expiree and proforma.statut == 'en_cours' %} <span class="badge b-critique">expirée</span>{% endif %}{% endblock %}
+{% block content %}
+<div class="barre-actions">
+  <a class="btn btn-primaire" href="{% url 'proforma_pdf' proforma.pk %}"><i data-lucide="download"></i> Télécharger le PDF</a>
+  <a class="btn" href="{% url 'proforma_pdf' proforma.pk %}?voir=1" target="_blank"><i data-lucide="eye"></i> Voir le PDF</a>
+  {% if proforma.statut == 'en_cours' %}<a class="btn" href="{% url 'caisse' %}?proforma={{ proforma.pk }}"><i data-lucide="pencil"></i> Modifier</a>{% endif %}
+  {% if proforma.vente %}<a class="btn" href="{% url 'vente_detail' proforma.vente.pk %}"><i data-lucide="receipt"></i> Vente {{ proforma.vente.numero }}</a>{% endif %}
+  <a class="btn" href="{% url 'proforma_list' %}">← Toutes les proformas</a>
+</div>
+<div class="grille g-main">
+  <div class="doc-facture" style="margin:0">
+    {% static "logistique/img/logo-bmagik.png" as logo_src %}
+    {% include "logistique/ventes/_document.html" with doc=proforma est_proforma=True logo_src=logo_src total_net=proforma.total_net %}
+  </div>
+  {% if proforma.statut == 'en_cours' %}
+  <div>
+    <div class="carte" style="margin-bottom:16px">
+      <div class="carte-tete"><h2><i data-lucide="repeat"></i> Convertir en vente</h2></div>
+      <p class="muted" style="margin-top:0">Crée la vente avec les mêmes produits et prix, et sort les produits du stock.</p>
+      <form method="post" action="{% url 'proforma_convertir' proforma.pk %}" onsubmit="return confirm('Convertir {{ proforma.numero }} en vente ?')">{% csrf_token %}
+        <div class="champ"><label for="statut_paiement">Paiement</label>
+          <select name="statut_paiement" id="statut_paiement" onchange="document.getElementById('z-av').style.display = this.value === 'avance' ? '' : 'none'">
+            <option value="paye">Payé</option><option value="non_paye">Non payé</option><option value="avance">Avance</option></select></div>
+        <div class="champ" id="z-av" style="display:none"><label for="montant_avance">Montant versé (FCFA)</label><input type="number" name="montant_avance" id="montant_avance" min="1" step="1"></div>
+        <button class="btn btn-primaire" type="submit"><i data-lucide="check"></i> Convertir en vente</button>
+      </form>
+    </div>
+    <div class="carte">
+      <div class="carte-tete"><h2><i data-lucide="x"></i> Annuler la proforma</h2></div>
+      <form method="post" action="{% url 'proforma_annuler' proforma.pk %}" onsubmit="return confirm('Annuler {{ proforma.numero }} ?')">{% csrf_token %}
+        <button class="btn btn-danger" type="submit">Annuler la proforma</button></form>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -4,7 +4,7 @@
 {% block entete_doc %}<div class="num">{{ d.numero }}</div><div class="sous">{{ d.get_type_display }} · {{ d.mois|date:"F Y" }}</div>{% endblock %}
 {% block contenu %}
 <div class="infos">
-  <div class="bloc"><div class="l">Site</div><div class="v">{{ d.site.nom }}</div></div>
+  <div class="bloc"><div class="l">Client</div><div class="v">{{ d.site.nom }}</div></div>
   <div class="bloc"><div class="l">Demandé par</div><div class="v">{{ d.cree_par|nom }}</div><div class="muted">le {{ d.cree_le|date:"d/m/Y à H:i" }}</div></div>
   <div class="bloc"><div class="l">Statut</div><div class="v">{{ d.get_statut_display }}</div>{% if d.reponse %}<div class="muted">{{ d.reponse }}</div>{% endif %}</div>
 </div>

@@ -2,15 +2,15 @@
 Modèles Bmagik.
 
 Logique métier :
-  1. Le magasinier fait une SORTIE du stock central vers un SITE (le stock central baisse tout de suite).
-  2. La sortie reste « en attente de réception » tant que le contrôleur du site n'a pas validé.
+  1. Le magasinier fait une SORTIE du stock central vers un CLIENT (le stock central baisse tout de suite).
+  2. La sortie reste « en attente de réception » tant que le contrôleur du client n'a pas validé.
   3. Le contrôleur coche les produits réellement reçus (et la quantité).
   4. À la confirmation, un email part avec la liste des produits reçus.
   5. Chaque ligne garde le prix du produit au moment de la sortie → le super admin
-     voit combien chaque site lui coûte (valeur reçue) et ce qui s'est perdu en route (écart).
-  6. Ce qui est reçu entre dans le STOCK DU SITE. Le contrôleur note ses UTILISATIONS,
-     ce qui fait baisser le stock du site.
-  7. Chaque produit a deux seuils : un au magasin, un côté site. Quand le stock du site
+     voit combien chaque client lui coûte (valeur reçue) et ce qui s'est perdu en route (écart).
+  6. Ce qui est reçu entre dans le STOCK DU CLIENT. Le contrôleur note ses UTILISATIONS,
+     ce qui fait baisser le stock du client.
+  7. Chaque produit a deux seuils : un au magasin, un côté client. Quand le stock du client
      passe sous son seuil, un SIGNALEMENT est créé automatiquement. Le contrôleur peut aussi
      signaler un manque lui-même.
 """
@@ -29,8 +29,8 @@ class Profil(models.Model):
     ROLES = [
         (SUPER_ADMIN, "Super administrateur"),
         (MAGASINIER, "Magasinier"),
-        (CONTROLEUR_GENERAL, "Contrôleur général (tous les sites)"),
-        (CONTROLEUR, "Sous-contrôleur (sites attribués)"),
+        (CONTROLEUR_GENERAL, "Contrôleur général (tous les clients)"),
+        (CONTROLEUR, "Sous-contrôleur (clients attribués)"),
     ]
 
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="profil")
@@ -48,10 +48,14 @@ class Produit(models.Model):
     ENTRETIEN = "entretien"
     CONSOMMABLE = "consommable"
     MATERIEL = "materiel"
+    EQUIPEMENT = "equipement"
+    EMBALLAGE = "emballage"
     CATEGORIES = [
         (ENTRETIEN, "Produit d'entretien"),
         (CONSOMMABLE, "Consommable"),
         (MATERIEL, "Matériel"),
+        (EQUIPEMENT, "Équipement / mobilier"),
+        (EMBALLAGE, "Emballage"),
     ]
 
     reference = models.CharField("Référence", max_length=20, unique=True, blank=True,
@@ -63,14 +67,22 @@ class Produit(models.Model):
     stock = models.IntegerField("Stock central", default=0, editable=False)
     seuil_alerte = models.PositiveIntegerField("Seuil au magasin", default=10,
                                                help_text="Alerte quand le stock central descend à ce niveau")
-    seuil_site = models.PositiveIntegerField("Seuil côté site", default=5,
-                                             help_text="Quantité minimale à garder sur chaque site "
-                                                       "(modifiable site par site)")
+    seuil_site = models.PositiveIntegerField("Seuil côté client", default=5,
+                                             help_text="Quantité minimale à garder chez chaque client "
+                                                       "(modifiable client par client)")
     lot_nom = models.CharField("Conditionnement d'achat", max_length=30, blank=True,
                                help_text="Ex. : ballon, carton, paquet (si on l'achète par lot)")
     lot_qte = models.PositiveIntegerField("Unités par lot", null=True, blank=True,
                                           help_text="Ex. : 100 rouleaux dans un ballon")
     actif = models.BooleanField("Actif", default=True)
+    # ── Vente directe (caisse) ──
+    prix_vente = models.PositiveIntegerField("Prix de vente (FCFA)", default=0,
+                                             help_text="Prix affiché à la caisse et sur les factures")
+    montant_reduction = models.PositiveIntegerField("Réduction promo (FCFA)", default=0,
+                                                    help_text="Le vendeur peut appliquer ce prix promo à la caisse")
+    est_vendable = models.BooleanField("Proposé à la caisse", default=True)
+    code_barre = models.CharField("Code-barres", max_length=50, blank=True,
+                                  help_text="Pour ajouter le produit en le scannant à la caisse")
     cree_le = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -100,9 +112,18 @@ class Produit(models.Model):
     def valeur_stock(self):
         return max(self.stock, 0) * self.prix_unitaire
 
+    @property
+    def prix_reduit(self):
+        return max(self.prix_vente - self.montant_reduction, 0)
+
+    @property
+    def a_reduction(self):
+        return self.montant_reduction > 0
+
 
 class Site(models.Model):
     TYPES = [
+        ("entreprise", "Entreprise"),
         ("residence", "Résidence"),
         ("hopital", "Hôpital / Clinique"),
         ("bureau", "Bureaux"),
@@ -111,13 +132,13 @@ class Site(models.Model):
         ("autre", "Autre"),
     ]
 
-    nom = models.CharField("Nom du site", max_length=150)
+    nom = models.CharField("Nom du client", max_length=150)
     type_site = models.CharField("Type", max_length=20, choices=TYPES, default="autre")
     zone = models.CharField("Zone / quartier", max_length=100, blank=True)
     adresse = models.CharField("Adresse", max_length=255, blank=True)
     controleur = models.ForeignKey(
         User, on_delete=models.SET_NULL, null=True, blank=True, related_name="sites_controles",
-        verbose_name="Sous-contrôleur du site",
+        verbose_name="Sous-contrôleur du client",
     )
     emails_notification = models.TextField(
         "Emails à prévenir", blank=True,
@@ -128,7 +149,7 @@ class Site(models.Model):
 
     class Meta:
         ordering = ["nom"]
-        verbose_name = "Site"
+        verbose_name = "Client"
 
     def __str__(self):
         return self.nom
@@ -138,7 +159,7 @@ class Site(models.Model):
 
 
 class Sortie(models.Model):
-    """Bon de sortie : du stock central vers un site."""
+    """Bon de sortie : du stock central vers un client."""
 
     EN_TRANSIT = "en_transit"
     RECUE = "recue"
@@ -171,8 +192,8 @@ class Sortie(models.Model):
 
     class Meta:
         ordering = ["-date_sortie"]
-        verbose_name = "Sortie vers site"
-        verbose_name_plural = "Sorties vers sites"
+        verbose_name = "Sortie vers client"
+        verbose_name_plural = "Sorties vers clients"
 
     def __str__(self):
         return f"{self.numero} → {self.site}"
@@ -253,11 +274,15 @@ class MouvementStock(models.Model):
     SORTIE = "sortie"
     AJUSTEMENT = "ajustement"
     RETOUR = "retour"
+    VENTE = "vente"
+    ANNULATION_VENTE = "annulation_vente"
     TYPES = [
         (ENTREE, "Entrée de stock"),
-        (SORTIE, "Sortie vers site"),
+        (SORTIE, "Sortie vers client"),
         (AJUSTEMENT, "Ajustement inventaire"),
         (RETOUR, "Retour (sortie annulée)"),
+        (VENTE, "Vente (caisse)"),
+        (ANNULATION_VENTE, "Annulation de vente"),
     ]
 
     produit = models.ForeignKey(Produit, on_delete=models.CASCADE, related_name="mouvements")
@@ -269,6 +294,7 @@ class MouvementStock(models.Model):
     note = models.CharField(max_length=255, blank=True)
     sortie = models.ForeignKey(Sortie, on_delete=models.SET_NULL, null=True, blank=True, related_name="mouvements")
     entree = models.ForeignKey("BonEntree", on_delete=models.SET_NULL, null=True, blank=True, related_name="mouvements")
+    vente = models.ForeignKey("Vente", on_delete=models.SET_NULL, null=True, blank=True, related_name="mouvements")
 
     class Meta:
         ordering = ["-date", "-id"]
@@ -279,19 +305,19 @@ class MouvementStock(models.Model):
 
 
 class StockSite(models.Model):
-    """Ce qu'il reste sur un site pour un produit."""
+    """Ce qu'il reste chez un client pour un produit."""
 
     site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="stocks")
     produit = models.ForeignKey(Produit, on_delete=models.CASCADE, related_name="stocks_sites")
-    quantite = models.IntegerField("Quantité sur site", default=0)
-    seuil = models.PositiveIntegerField("Seuil pour ce site", null=True, blank=True,
-                                        help_text="Vide = seuil côté site du produit")
+    quantite = models.IntegerField("Quantité chez le client", default=0)
+    seuil = models.PositiveIntegerField("Seuil pour ce client", null=True, blank=True,
+                                        help_text="Vide = seuil côté client du produit")
 
     class Meta:
         unique_together = ("site", "produit")
         ordering = ["produit__nom"]
-        verbose_name = "Stock du site"
-        verbose_name_plural = "Stocks des sites"
+        verbose_name = "Stock du client"
+        verbose_name_plural = "Stocks des clients"
 
     def __str__(self):
         return f"{self.site} — {self.produit.nom} : {self.quantite}"
@@ -310,7 +336,7 @@ class StockSite(models.Model):
 
 
 class Utilisation(models.Model):
-    """Le contrôleur note ce qui a été utilisé sur son site."""
+    """Le contrôleur note ce qui a été utilisé chez son client."""
 
     site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="utilisations")
     produit = models.ForeignKey(Produit, on_delete=models.PROTECT, related_name="utilisations")
@@ -321,7 +347,7 @@ class Utilisation(models.Model):
 
     class Meta:
         ordering = ["-date", "-id"]
-        verbose_name = "Utilisation sur site"
+        verbose_name = "Utilisation chez le client"
 
     def __str__(self):
         return f"{self.site} — {self.produit.nom} × {self.quantite}"
@@ -332,14 +358,14 @@ class Utilisation(models.Model):
 
 
 class Signalement(models.Model):
-    """Manque signalé par le contrôleur (ou automatique quand le seuil du site est atteint)."""
+    """Manque signalé par le contrôleur (ou automatique quand le seuil du client est atteint)."""
 
     MANQUE = "manque"
     SEUIL = "seuil"
     RECEPTION = "reception"
     TYPES = [
         (MANQUE, "Manque signalé"),
-        (SEUIL, "Seuil du site atteint"),
+        (SEUIL, "Seuil du client atteint"),
         (RECEPTION, "Manque à la réception"),
     ]
     OUVERT = "ouvert"
@@ -401,7 +427,7 @@ def premier_du_mois(d=None):
 
 
 class DotationSite(models.Model):
-    """Liste de base : ce qu'on livre normalement à un site chaque mois."""
+    """Liste de base : ce qu'on livre normalement à un client chaque mois."""
 
     site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="dotations")
     produit = models.ForeignKey(Produit, on_delete=models.CASCADE, related_name="dotations")
@@ -567,3 +593,366 @@ class LigneEntree(models.Model):
         if self.par_lot and self.prix_lot is not None:
             return self.nb_lots * self.prix_lot  # le vrai montant de la facture, sans arrondi
         return (self.prix_achat or 0) * self.quantite
+
+
+
+# ═══ Ventes directes (caisse, factures, proformas, kits) ════════════════════
+# Repris du système de vente INHPE : même logique, adapté au stock central de B.Magik.
+from decimal import ROUND_HALF_UP, Decimal  # noqa: E402
+
+DEUX = Decimal("0.01")
+
+
+def _arrondi(v):
+    return Decimal(v).quantize(DEUX, rounding=ROUND_HALF_UP)
+
+
+class Kit(models.Model):
+    """Ensemble de produits vendu à un prix global réduit ; la remise est répartie sur chaque produit."""
+
+    nom = models.CharField("Nom du kit", max_length=200)
+    description = models.TextField("Description", blank=True)
+    prix_kit = models.PositiveIntegerField("Prix du kit (FCFA)", help_text="Prix total du kit (après réduction)")
+    est_actif = models.BooleanField("Actif", default=True)
+    date_creation = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["nom"]
+        verbose_name = "Kit promotionnel"
+        verbose_name_plural = "Kits promotionnels"
+
+    def __str__(self):
+        return f"{self.nom} — {self.prix_kit} FCFA"
+
+    @property
+    def prix_normal(self):
+        return sum(l.produit.prix_vente * l.quantite for l in self.lignes.all())
+
+    @property
+    def remise_montant(self):
+        return self.prix_normal - self.prix_kit
+
+    @property
+    def remise_pct(self):
+        return round(self.remise_montant * 100 / self.prix_normal, 1) if self.prix_normal > 0 else 0
+
+
+class LigneKit(models.Model):
+    kit = models.ForeignKey(Kit, on_delete=models.CASCADE, related_name="lignes")
+    produit = models.ForeignKey(Produit, on_delete=models.PROTECT, related_name="lignes_kit")
+    quantite = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        unique_together = ("kit", "produit")
+        verbose_name = "Ligne de kit"
+
+    def __str__(self):
+        return f"{self.quantite}× {self.produit.nom}"
+
+    @property
+    def prix_normal_ligne(self):
+        return self.produit.prix_vente * self.quantite
+
+
+class _Taxes:
+    """TVA sur le total produits, C.A (contribution additionnelle) calculée sur la TVA."""
+
+    @property
+    def montant_tva(self):
+        return _arrondi(Decimal(self.total) * Decimal(self.taux_tva or 0) / 100)
+
+    @property
+    def montant_ca(self):
+        return _arrondi(self.montant_tva * Decimal(self.taux_ca or 0) / 100)
+
+    @property
+    def a_taxes(self):
+        return bool(self.taux_tva) or bool(self.taux_ca)
+
+    @property
+    def total_ttc(self):
+        return Decimal(self.total) + self.montant_tva + self.montant_ca
+
+    @property
+    def montant_livraison(self):
+        return self.frais_livraison if self.avec_livraison else Decimal("0")
+
+    @property
+    def nom_client_display(self):
+        if self.client_nom:
+            return self.client_nom
+        if self.client_id:
+            return self.client.nom
+        return "Client de passage"
+
+    @property
+    def telephone_client(self):
+        return self.client_telephone
+
+    @property
+    def adresse_client(self):
+        return self.client_adresse or (self.client.adresse if self.client_id else "")
+
+    def _lignes_affichage(self, prix_attr):
+        """Les lignes d'un même kit sont regroupées en une ligne « Nom du kit »."""
+        groupes, resultat = {}, []
+        for l in self.lignes.all():
+            if l.kit_groupe:
+                g = groupes.get(l.kit_groupe)
+                if g is None:
+                    g = groupes[l.kit_groupe] = {
+                        "est_kit": True, "quantite": 1, "sous_total": Decimal("0"),
+                        "nom": l.kit_nom_snapshot or (l.kit.nom if l.kit_id else "Kit promotionnel"),
+                    }
+                    resultat.append(g)
+                g["sous_total"] += l.sous_total
+            else:
+                resultat.append({
+                    "est_kit": False, "nom": l.produit.nom, "unite": l.produit.unite, "reference": l.produit.reference,
+                    "quantite": l.quantite, "prix_applique": getattr(l, prix_attr), "sous_total": l.sous_total,
+                    "reduction_activee": getattr(l, "reduction_activee", False),
+                    "prix_catalogue": getattr(l, "prix_catalogue", None),
+                    "prix_modifie": getattr(l, "prix_modifie", False),
+                })
+        return resultat
+
+
+class Vente(_Taxes, models.Model):
+    VALIDEE = "validee"
+    ANNULEE = "annulee"
+    STATUTS = [(VALIDEE, "Validée"), (ANNULEE, "Annulée")]
+    PAYE, NON_PAYE, AVANCE = "paye", "non_paye", "avance"
+    STATUTS_PAIEMENT = [(PAYE, "Payé"), (NON_PAYE, "Non payé"), (AVANCE, "Avance")]
+
+    client = models.ForeignKey(Site, on_delete=models.SET_NULL, null=True, blank=True, related_name="ventes",
+                               verbose_name="Client enregistré")
+    client_nom = models.CharField("Nom du client", max_length=150, blank=True)
+    client_telephone = models.CharField("Téléphone", max_length=30, blank=True)
+    client_adresse = models.TextField("Adresse", blank=True)
+    date_vente = models.DateTimeField("Date de la vente", default=timezone.now)
+    statut = models.CharField(max_length=20, choices=STATUTS, default=VALIDEE)
+    note = models.TextField("Note", blank=True)
+    vendeur = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="ventes")
+
+    avec_livraison = models.BooleanField(default=False)
+    frais_livraison = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    adresse_livraison = models.TextField(blank=True)
+
+    statut_paiement = models.CharField(max_length=10, choices=STATUTS_PAIEMENT, default=PAYE)
+    montant_avance = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+
+    taux_tva = models.DecimalField("Taux TVA (%)", max_digits=5, decimal_places=2, default=0)
+    taux_ca = models.DecimalField("Taux C.A (%)", max_digits=5, decimal_places=2, default=0)
+
+    motif_annulation = models.TextField(blank=True)
+    date_annulation = models.DateTimeField(null=True, blank=True)
+    annulee_par = models.CharField(max_length=150, blank=True)
+
+    class Meta:
+        ordering = ["-date_vente"]
+        verbose_name = "Vente"
+
+    def __str__(self):
+        return f"{self.numero} — {self.nom_client_display}"
+
+    @property
+    def numero(self):
+        return f"VTE-{self.pk:05d}" if self.pk else "VTE-—"
+
+    @property
+    def total(self):
+        return sum((l.sous_total for l in self.lignes.all()), Decimal("0"))
+
+    @property
+    def total_brut(self):
+        """Somme des prix de la vente avant prix promo (pour afficher la remise sur la facture)."""
+        return sum((l.prix_unitaire * l.quantite for l in self.lignes.all()), Decimal("0"))
+
+    @property
+    def remise(self):
+        return self.total_brut - self.total
+
+    @property
+    def montant_encaisse(self):
+        if self.statut_paiement == self.PAYE:
+            return self.total_ttc
+        if self.statut_paiement == self.AVANCE:
+            return min(self.montant_avance or 0, self.total_ttc)
+        return Decimal("0")
+
+    @property
+    def reste_a_payer(self):
+        return max(self.total_ttc - self.montant_encaisse, Decimal("0"))
+
+    @property
+    def montant_client(self):
+        """Ce que paie le client : articles (TTC) + livraison (reversée au livreur)."""
+        return self.total_ttc + self.montant_livraison
+
+    @property
+    def reste_client(self):
+        if self.statut_paiement == self.PAYE:
+            return Decimal("0")
+        return self.reste_a_payer + self.montant_livraison
+
+    @property
+    def a_articles_en_attente(self):
+        return self.lignes.filter(a_livrer=True, livre=False).exists()
+
+    @property
+    def lignes_affichage(self):
+        return self._lignes_affichage("prix_applique")
+
+    def enregistrer_paiement(self, montant, date=None, note=""):
+        """Ajoute un encaissement daté ; la vente passe « Payé » quand le total TTC est atteint."""
+        montant = Decimal(montant)
+        if montant > 0:
+            EncaissementVente.objects.create(vente=self, montant=montant, date=date or timezone.now(), note=note)
+        nouveau = Decimal(self.montant_encaisse) + montant
+        if nouveau >= self.total_ttc:
+            self.statut_paiement, self.montant_avance = self.PAYE, self.total_ttc
+        elif nouveau > 0:
+            self.statut_paiement, self.montant_avance = self.AVANCE, nouveau
+        self.save(update_fields=["statut_paiement", "montant_avance"])
+
+
+class LigneVente(models.Model):
+    vente = models.ForeignKey(Vente, on_delete=models.CASCADE, related_name="lignes")
+    produit = models.ForeignKey(Produit, on_delete=models.PROTECT, related_name="lignes_vente")
+    quantite = models.PositiveIntegerField(default=1)
+    prix_unitaire = models.DecimalField(max_digits=12, decimal_places=2)
+    # Prix promo du produit figé au moment de la vente (utilisé si la réduction est activée)
+    prix_reduit = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    reduction_activee = models.BooleanField(default=False)
+    # Article facturé mais remis au client plus tard (rupture de stock ou livraison différée)
+    a_livrer = models.BooleanField(default=False)
+    livre = models.BooleanField(default=False)
+    date_livraison = models.DateTimeField(null=True, blank=True)
+    kit = models.ForeignKey(Kit, on_delete=models.SET_NULL, null=True, blank=True, related_name="lignes_vente")
+    kit_groupe = models.CharField(max_length=40, blank=True)
+    kit_nom_snapshot = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ["id"]
+        verbose_name = "Ligne de vente"
+
+    def __str__(self):
+        return f"{self.quantite}× {self.produit.nom}"
+
+    @property
+    def prix_applique(self):
+        if self.reduction_activee and self.prix_reduit is not None:
+            return self.prix_reduit
+        return self.prix_unitaire
+
+    @property
+    def sous_total(self):
+        return self.prix_applique * (self.quantite or 0)
+
+
+class EncaissementVente(models.Model):
+    """Argent réellement reçu pour une vente, avec sa date : c'est la seule source de la caisse."""
+
+    vente = models.ForeignKey(Vente, on_delete=models.CASCADE, related_name="encaissements")
+    montant = models.DecimalField(max_digits=12, decimal_places=2)
+    date = models.DateTimeField(default=timezone.now)
+    note = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ["date"]
+        verbose_name = "Encaissement"
+
+    def __str__(self):
+        return f"{self.montant} FCFA — {self.vente.numero}"
+
+    @classmethod
+    def total_entre(cls, debut=None, fin=None, ventes_ids=None):
+        qs = cls.objects.filter(vente__statut=Vente.VALIDEE)
+        if debut is not None:
+            qs = qs.filter(date__gte=debut)
+        if fin is not None:
+            qs = qs.filter(date__lt=fin)
+        if ventes_ids is not None:
+            qs = qs.filter(vente_id__in=ventes_ids)
+        return qs.aggregate(t=models.Sum("montant"))["t"] or Decimal("0")
+
+
+class Proforma(_Taxes, models.Model):
+    """Devis préparé depuis la caisse : mêmes produits, kits et prix, mais aucun mouvement de stock."""
+
+    EN_COURS, CONVERTIE, ANNULEE = "en_cours", "convertie", "annulee"
+    STATUTS = [(EN_COURS, "En cours"), (CONVERTIE, "Convertie en vente"), (ANNULEE, "Annulée")]
+
+    client = models.ForeignKey(Site, on_delete=models.SET_NULL, null=True, blank=True, related_name="proformas")
+    client_nom = models.CharField(max_length=150, blank=True)
+    client_telephone = models.CharField(max_length=30, blank=True)
+    client_adresse = models.TextField(blank=True)
+    date_creation = models.DateTimeField(default=timezone.now)
+    valide_jusqu_au = models.DateField("Valable jusqu'au", null=True, blank=True)
+    statut = models.CharField(max_length=20, choices=STATUTS, default=EN_COURS)
+    note = models.TextField(blank=True)
+    cree_par = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="proformas")
+
+    avec_livraison = models.BooleanField(default=False)
+    frais_livraison = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    adresse_livraison = models.TextField(blank=True)
+
+    taux_tva = models.DecimalField("Taux TVA (%)", max_digits=5, decimal_places=2, default=0)
+    taux_ca = models.DecimalField("Taux C.A (%)", max_digits=5, decimal_places=2, default=0)
+
+    vente = models.OneToOneField(Vente, on_delete=models.SET_NULL, null=True, blank=True, related_name="proforma_source")
+    date_modification = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-date_creation"]
+        verbose_name = "Proforma"
+
+    def __str__(self):
+        return f"{self.numero} — {self.nom_client_display}"
+
+    @property
+    def numero(self):
+        return f"PRF-{self.pk:05d}" if self.pk else "PRF-—"
+
+    @property
+    def total(self):
+        return sum((l.sous_total for l in self.lignes.all()), Decimal("0"))
+
+    @property
+    def total_catalogue(self):
+        return sum((l.prix_catalogue * l.quantite for l in self.lignes.all()), Decimal("0"))
+
+    @property
+    def total_net(self):
+        return self.total_ttc + self.montant_livraison
+
+    @property
+    def est_expiree(self):
+        return bool(self.valide_jusqu_au and self.valide_jusqu_au < timezone.localdate())
+
+    @property
+    def lignes_affichage(self):
+        return self._lignes_affichage("prix_unitaire")
+
+
+class LigneProforma(models.Model):
+    proforma = models.ForeignKey(Proforma, on_delete=models.CASCADE, related_name="lignes")
+    produit = models.ForeignKey(Produit, on_delete=models.PROTECT, related_name="lignes_proforma")
+    quantite = models.PositiveIntegerField(default=1)
+    prix_unitaire = models.DecimalField(max_digits=12, decimal_places=2)
+    prix_catalogue = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    kit = models.ForeignKey(Kit, on_delete=models.SET_NULL, null=True, blank=True, related_name="lignes_proforma")
+    kit_groupe = models.CharField(max_length=40, blank=True)
+    kit_nom_snapshot = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ["id"]
+        verbose_name = "Ligne de proforma"
+
+    @property
+    def sous_total(self):
+        return (self.prix_unitaire or 0) * (self.quantite or 0)
+
+    @property
+    def prix_modifie(self):
+        return not self.kit_groupe and self.prix_unitaire != self.prix_catalogue

@@ -1,8 +1,8 @@
 {% extends "logistique/base.html" %}{% load relota %}
 {% block title %}Nouvelle sortie{% endblock %}
 {% block icone %}truck{% endblock %}
-{% block h1 %}Nouvelle sortie vers un site{% endblock %}
-{% block sous_titre %}Le stock central baisse tout de suite ; le contrôleur du site devra confirmer ce qu'il reçoit{% endblock %}
+{% block h1 %}Nouvelle sortie vers un client{% endblock %}
+{% block sous_titre %}Le stock central baisse tout de suite ; {% if avec_controleurs %}le contrôleur du client devra confirmer ce qu'il reçoit{% else %}confirmez ensuite la livraison quand le client a reçu{% endif %}{% endblock %}
 
 {% block content %}
 <form method="post" id="form-sortie">{% csrf_token %}
@@ -19,10 +19,10 @@
 {% endif %}
 <div class="grille g-main">
   <div class="carte">
-    <div class="champ"><label for="site">Site de destination</label>
+    <div class="champ"><label for="site">Client de destination</label>
       <select name="site" id="site" required>
-        <option value="">— Choisir un site —</option>
-        {% for s in sites %}<option value="{{ s.pk }}" {% if site_choisi == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.nom }}{% if s.controleur %} — contrôleur : {{ s.controleur|nom }}{% else %} — ⚠ sans contrôleur{% endif %}</option>{% endfor %}
+        <option value="">— Choisir un client —</option>
+        {% for s in sites %}<option value="{{ s.pk }}" {% if site_choisi == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.nom }}{% if s.controleur and avec_controleurs %} — contrôleur : {{ s.controleur|nom }}{% else %} — ⚠ sans contrôleur{% endif %}</option>{% endfor %}
       </select></div>
 
     <label style="font-weight:600;font-size:13px">Produits à envoyer</label>
@@ -46,7 +46,7 @@
       <p style="margin:0 0 6px">Articles : <strong id="total-qte">0</strong></p>
       {% if est_super_admin %}<p style="margin:0 0 16px">Valeur : <strong id="total-val">0 FCFA</strong></p>{% endif %}
       <button class="btn btn-primaire btn-grand" type="submit"><i data-lucide="send"></i> Valider la sortie</button>
-      <p class="muted" style="font-size:12.5px">Le contrôleur verra cette livraison dans « Mes réceptions » et cochera ce qu'il a réellement reçu.</p>
+      <p class="muted" style="font-size:12.5px">{% if avec_controleurs %}Le contrôleur verra cette livraison dans « Mes réceptions » et cochera ce qu'il a réellement reçu.{% else %}La livraison apparaîtra dans « Livraisons à confirmer » : vous cocherez ce que le client a réellement reçu.{% endif %}</p>
     </div>
   </div>
 </div>

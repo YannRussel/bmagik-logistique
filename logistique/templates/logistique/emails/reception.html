@@ -28,7 +28,7 @@
     </table>
     {% if avec_prix %}
     <table width="100%" cellpadding="6" cellspacing="0" style="margin-top:14px;font-size:14px">
-      <tr><td>Coût pour le site (reçu)</td><td align="right"><strong>{{ sortie.valeur_recue|fcfa }}</strong></td></tr>
+      <tr><td>Coût pour le client (reçu)</td><td align="right"><strong>{{ sortie.valeur_recue|fcfa }}</strong></td></tr>
       {% if sortie.valeur_ecart %}<tr><td style="color:#d64545">Écart (envoyé non reçu)</td><td align="right" style="color:#d64545"><strong>{{ sortie.valeur_ecart|fcfa }}</strong></td></tr>{% endif %}
     </table>
     {% endif %}

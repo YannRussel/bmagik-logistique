@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import views, views_ventes as vv
 
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
@@ -72,4 +72,29 @@ urlpatterns = [
     # Rapports
     path("rapports/", views.rapport, name="rapport"),
     path("rapports/export/", views.rapport_export, name="rapport_export"),
+    # Ventes directes (caisse, factures, proformas, kits)
+    path("caisse/", vv.caisse, name="caisse"),
+    path("ventes/", vv.vente_list, name="vente_list"),
+    path("ventes/journal/", vv.journal_ventes, name="journal_ventes"),
+    path("ventes/export/", vv.export_ventes_excel, name="export_ventes_excel"),
+    path("ventes/<int:pk>/", vv.vente_detail, name="vente_detail"),
+    path("ventes/<int:pk>/ticket/", vv.vente_ticket, name="vente_ticket"),
+    path("ventes/<int:pk>/facture/", vv.vente_facture, name="vente_facture"),
+    path("ventes/<int:pk>/facture/pdf/", vv.vente_facture_pdf, name="vente_facture_pdf"),
+    path("ventes/<int:pk>/bon-livraison/pdf/", vv.vente_bon_livraison_pdf, name="vente_bon_livraison_pdf"),
+    path("ventes/<int:pk>/encaisser/", vv.vente_encaisser, name="vente_encaisser"),
+    path("ventes/<int:pk>/annuler/", vv.vente_annuler, name="vente_annuler"),
+    path("ventes/lignes/<int:pk>/livrer/", vv.ligne_vente_livrer, name="ligne_vente_livrer"),
+    path("proformas/", vv.proforma_list, name="proforma_list"),
+    path("proformas/<int:pk>/", vv.proforma_detail, name="proforma_detail"),
+    path("proformas/<int:pk>/pdf/", vv.proforma_pdf, name="proforma_pdf"),
+    path("proformas/<int:pk>/convertir/", vv.proforma_convertir, name="proforma_convertir"),
+    path("proformas/<int:pk>/annuler/", vv.proforma_annuler, name="proforma_annuler"),
+    path("kits/", vv.kit_list, name="kit_list"),
+    path("kits/nouveau/", vv.kit_form, name="kit_create"),
+    path("kits/<int:pk>/modifier/", vv.kit_form, name="kit_update"),
+    path("kits/<int:pk>/dupliquer/", vv.kit_dupliquer, name="kit_dupliquer"),
+    path("kits/<int:pk>/supprimer/", vv.kit_supprimer, name="kit_supprimer"),
+    path("clients/suivi/", vv.suivi_clients, name="suivi_clients"),
+    path("clients/suivi/fiche/", vv.suivi_client_detail, name="suivi_client_detail"),
 ]

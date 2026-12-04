@@ -4,8 +4,8 @@
 {% block entete_doc %}<div class="num">{{ sortie.numero }}</div><div class="sous">Approvisionnement de {{ sortie.mois|date:"F Y" }}</div>{% endblock %}
 {% block contenu %}
 <div class="infos">
-  <div class="bloc"><div class="l">Site livré</div><div class="v">{{ sortie.site.nom }}</div><div class="muted">{{ sortie.site.adresse|default:sortie.site.zone }}</div></div>
-  <div class="bloc"><div class="l">Contrôleur du site</div><div class="v">{{ sortie.site.controleur|nom:"Contrôleur général" }}</div></div>
+  <div class="bloc"><div class="l">Client livré</div><div class="v">{{ sortie.site.nom }}</div><div class="muted">{{ sortie.site.adresse|default:sortie.site.zone }}</div></div>
+  {% if avec_controleurs %}<div class="bloc"><div class="l">Contrôleur du client</div><div class="v">{{ sortie.site.controleur|nom:"Contrôleur général" }}</div></div>{% endif %}
   <div class="bloc"><div class="l">Sortie du magasin</div><div class="v">{{ sortie.date_sortie|date:"d/m/Y à H:i" }}</div><div class="muted">par {{ sortie.cree_par|nom }}</div></div>
   <div class="bloc"><div class="l">Statut</div><div class="v">{{ sortie.get_statut_display }}</div>{% if sortie.date_reception %}<div class="muted">le {{ sortie.date_reception|date:"d/m/Y H:i" }}</div>{% endif %}</div>
 </div>
@@ -28,6 +28,6 @@
 <div class="signatures">
   <div class="sig"><strong>Magasinier</strong>{{ sortie.cree_par|nom:"" }}</div>
   <div class="sig"><strong>Livreur / chauffeur</strong>Nom et signature</div>
-  <div class="sig"><strong>Reçu par (site)</strong>{% if sortie.recu_par %}{{ sortie.recu_par|nom }} — {{ sortie.date_reception|date:"d/m/Y" }}{% else %}Nom, date et signature{% endif %}</div>
+  <div class="sig"><strong>Reçu par (client)</strong>{% if sortie.recu_par and avec_controleurs %}{{ sortie.recu_par|nom }} — {{ sortie.date_reception|date:"d/m/Y" }}{% else %}Nom, date et signature{% endif %}</div>
 </div>
 {% endblock %}

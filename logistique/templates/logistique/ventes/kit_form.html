@@ -1,0 +1,57 @@
+{% extends "logistique/base.html" %}{% load relota %}
+{% block title %}{% if kit.pk %}Modifier le kit{% else %}Nouveau kit{% endif %}{% endblock %}
+{% block icone %}gift{% endblock %}
+{% block h1 %}{% if kit.pk %}Modifier « {{ kit.nom }} »{% else %}Nouveau kit promotionnel{% endif %}{% endblock %}
+{% block sous_titre %}Choisissez les produits et le prix total du kit{% endblock %}
+{% block content %}
+{% if erreurs %}<div class="msg msg-error"><i data-lucide="circle-alert"></i><span>{{ erreurs|join:" " }}</span></div>{% endif %}
+<form method="post" class="grille g-main">{% csrf_token %}
+  <div class="carte">
+    <div class="carte-tete"><h2><i data-lucide="package"></i> Produits du kit</h2><button type="button" class="btn btn-petit droite" id="ajouter-ligne"><i data-lucide="plus"></i> Ajouter un produit</button></div>
+    <div class="table-wrap"><table id="lignes-kit"><tr><th>Produit</th><th style="width:110px">Quantité</th><th class="num">Prix normal</th><th></th></tr></table></div>
+  </div>
+  <div class="carte">
+    <div class="champ"><label for="nom">Nom du kit</label><input type="text" name="nom" id="nom" value="{{ request.POST.nom|default:kit.nom }}" required></div>
+    <div class="champ"><label for="description">Description</label><textarea name="description" id="description" rows="2">{{ request.POST.description|default:kit.description }}</textarea></div>
+    <div class="champ"><label>Prix normal (somme des produits)</label><div class="fort" id="prix-normal" style="font-size:18px">0 FCFA</div></div>
+    <div class="champ"><label for="prix_kit">Prix du kit (FCFA)</label><input type="number" name="prix_kit" id="prix_kit" min="1" step="1" value="{{ request.POST.prix_kit|default:kit.prix_kit|default_if_none:'' }}" required>
+      <div class="aide" id="remise"></div></div>
+    <div class="champ"><label class="ligne-cochable"><input type="checkbox" name="est_actif" {% if kit.est_actif %}checked{% endif %}> Proposé à la caisse</label></div>
+    <div class="barre-actions" style="margin:0"><button class="btn btn-primaire" type="submit"><i data-lucide="check"></i> Enregistrer</button><a class="btn" href="{% url 'kit_list' %}">Annuler</a></div>
+  </div>
+</form>
+{{ produits_json|json_script:"produits-kit" }}{{ lignes_json|json_script:"lignes-kit-init" }}
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const P = JSON.parse(JSON.parse(document.getElementById('produits-kit').textContent));
+  const L = JSON.parse(JSON.parse(document.getElementById('lignes-kit-init').textContent));
+  const table = document.getElementById('lignes-kit');
+  const fmt = n => new Intl.NumberFormat('fr-FR').format(n).replace(/ /g, ' ') + ' FCFA';
+  const options = sel => '<option value="">— Choisir —</option>' + P.map(p => `<option value="${p.id}" ${p.id == sel ? 'selected' : ''}>${p.nom.replace(/</g, '&lt;')} (${p.prix} F / ${p.unite})</option>`).join('');
+  function ligne(l) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td><select name="produit">${options(l.produit)}</select></td><td><input type="number" name="quantite" min="1" value="${l.quantite || 1}"></td>
+      <td class="num pn"></td><td><button type="button" class="lien-icone" title="Retirer"><i data-lucide="trash-2"></i></button></td>`;
+    tr.querySelector('button').onclick = () => { tr.remove(); calculer(); };
+    tr.addEventListener('input', calculer); tr.addEventListener('change', calculer);
+    table.appendChild(tr); lucide.createIcons(); calculer();
+  }
+  function calculer() {
+    let total = 0;
+    table.querySelectorAll('tr').forEach(tr => {
+      const s = tr.querySelector('select'); if (!s) return;
+      const p = P.find(x => x.id == s.value), q = parseInt(tr.querySelector('input').value) || 0;
+      const v = p ? p.prix * q : 0; total += v; tr.querySelector('.pn').textContent = p ? fmt(v) : '—';
+    });
+    document.getElementById('prix-normal').textContent = fmt(total);
+    const kit = parseInt(document.getElementById('prix_kit').value) || 0;
+    document.getElementById('remise').textContent = total && kit ? `Remise : ${fmt(total - kit)} (${Math.round((total - kit) * 1000 / total) / 10} %)` : '';
+  }
+  document.getElementById('ajouter-ligne').onclick = () => ligne({});
+  document.getElementById('prix_kit').addEventListener('input', calculer);
+  (L.length ? L : [{}, {}]).forEach(ligne);
+})();
+</script>
+{% endblock %}

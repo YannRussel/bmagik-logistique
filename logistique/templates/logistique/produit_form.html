@@ -2,7 +2,7 @@
 {% block title %}{% if produit %}Modifier{% else %}Nouvel article{% endif %}{% endblock %}
 {% block icone %}package{% endblock %}
 {% block h1 %}{% if produit %}Modifier « {{ produit.nom }} »{% else %}Nouvel article{% endif %}{% endblock %}
-{% block sous_titre %}Le prix unitaire sert à calculer le coût de chaque site{% endblock %}
+{% block sous_titre %}Le prix unitaire sert à calculer le coût de chaque client{% endblock %}
 {% block content %}
 <div class="carte" style="max-width:620px">
   <form method="post">{% csrf_token %}

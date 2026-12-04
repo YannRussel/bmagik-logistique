@@ -1,0 +1,47 @@
+{% extends "logistique/base.html" %}{% load relota %}
+{% block title %}Journal des ventes{% endblock %}
+{% block icone %}book-open{% endblock %}
+{% block h1 %}Journal des ventes{% endblock %}
+{% block sous_titre %}Du {{ du|date:"d/m/Y" }} au {{ au|date:"d/m/Y" }} — par {% if vue == 'semaine' %}semaine{% elif vue == 'mois' %}mois{% else %}jour{% endif %}{% endblock %}
+{% block content %}
+{% include "logistique/ventes/_onglets_ventes.html" %}
+<div class="barre-actions">
+  <div class="onglets">
+    <a class="onglet {% if vue == 'jour' %}actif{% endif %}" href="?vue=jour">Par jour</a>
+    <a class="onglet {% if vue == 'semaine' %}actif{% endif %}" href="?vue=semaine">Par semaine</a>
+    <a class="onglet {% if vue == 'mois' %}actif{% endif %}" href="?vue=mois">Par mois</a>
+  </div>
+  <form class="filtres" method="get"><input type="hidden" name="vue" value="{{ vue }}">
+    <input type="date" name="du" value="{{ du|date:'Y-m-d' }}"><input type="date" name="au" value="{{ au|date:'Y-m-d' }}">
+    <button class="btn btn-petit" type="submit">Afficher</button></form>
+  <span class="espace"></span>
+  <a class="btn" href="{% url 'export_ventes_excel' %}?du={{ du|date:'Y-m-d' }}&au={{ au|date:'Y-m-d' }}"><i data-lucide="file-spreadsheet"></i> Excel des ventes</a>
+</div>
+<div class="grille g-4">
+  <div class="carte kpi"><div class="ic vert"><i data-lucide="receipt"></i></div><div><div class="lbl">Ventes</div><div class="val">{{ totaux.nb }}</div></div></div>
+  <div class="carte kpi"><div class="ic bleu"><i data-lucide="shopping-bag"></i></div><div><div class="lbl">Vendu</div><div class="val">{{ totaux.vendu|espace }} <small>F</small></div></div></div>
+  <div class="carte kpi"><div class="ic vert"><i data-lucide="wallet"></i></div><div><div class="lbl">Encaissé (net en caisse)</div><div class="val">{{ totaux.encaisse|espace }} <small>F</small></div></div></div>
+  <div class="carte kpi"><div class="ic rouge"><i data-lucide="hourglass"></i></div><div><div class="lbl">Reste dû sur ces ventes</div><div class="val">{{ totaux.reste|espace }} <small>F</small></div></div></div>
+</div>
+<div class="carte" style="margin-bottom:16px"><div class="carte-tete"><h2><i data-lucide="bar-chart-3"></i> Vendu et encaissé</h2></div>
+  <div class="chart-box"><canvas id="c-journal"></canvas></div></div>
+<div class="grille g-main">
+  <div class="carte"><div class="table-wrap"><table>
+    <tr><th>Période</th><th class="num">Ventes</th><th class="num">Articles</th><th class="num">Vendu</th><th class="num">Encaissé</th><th class="num">Livraisons (livreur)</th><th class="num">Reste dû</th></tr>
+    {% for g in lignes reversed %}
+    <tr><td class="fort">{{ g.libelle }}</td><td class="num">{{ g.nb }}</td><td class="num">{{ g.articles }}</td><td class="num fort">{{ g.vendu|espace }}</td>
+      <td class="num">{{ g.encaisse|espace }}</td><td class="num muted">{{ g.livraisons|espace }}</td><td class="num {% if g.reste %}rouge-txt{% endif %}">{{ g.reste|espace }}</td></tr>
+    {% empty %}<tr><td colspan="7" class="vide">Aucune vente sur cette période.</td></tr>{% endfor %}
+    {% if lignes %}<tr style="background:var(--brand-50)" class="fort"><td>Total</td><td class="num">{{ totaux.nb }}</td><td></td><td class="num">{{ totaux.vendu|espace }}</td><td class="num">{{ totaux.encaisse|espace }}</td><td class="num">{{ totaux.livraisons|espace }}</td><td class="num">{{ totaux.reste|espace }}</td></tr>{% endif %}
+  </table></div></div>
+  <div class="carte"><div class="carte-tete"><h2><i data-lucide="trophy"></i> Produits les plus vendus</h2></div>
+    <table>{% for t in top %}<tr><td class="fort">{{ t.nom }}<div class="muted" style="font-size:12px;font-weight:400">{{ t.qte }} {{ t.unite }}</div></td><td class="num">{{ t.montant|espace }} F</td></tr>
+    {% empty %}<tr><td class="vide">—</td></tr>{% endfor %}</table></div>
+</div>
+{{ chart|json_script:"d-journal" }}
+{% endblock %}
+{% block scripts %}<script>
+  const dj = data('d-journal');
+  APP.barres(document.getElementById('c-journal'), dj.labels,
+    [{ label: 'Vendu', data: dj.vendu, backgroundColor: APP.vert, _brand: true }, { label: 'Encaissé', data: dj.encaisse, backgroundColor: APP.orange }], { fcfa: true });
+</script>{% endblock %}

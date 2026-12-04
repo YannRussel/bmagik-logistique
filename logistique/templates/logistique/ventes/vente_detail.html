@@ -1,0 +1,93 @@
+{% extends "logistique/base.html" %}{% load relota %}
+{% block title %}{{ vente.numero }}{% endblock %}
+{% block icone %}receipt{% endblock %}
+{% block h1 %}Vente {{ vente.numero }}{% endblock %}
+{% block sous_titre %}{{ vente.nom_client_display }} · {{ vente.date_vente|date:"d/m/Y à H:i" }}{% if vente.vendeur %} · par {{ vente.vendeur|nom }}{% endif %}{% endblock %}
+{% block content %}
+<div class="barre-actions">
+  <a class="btn btn-primaire" href="{% url 'vente_facture' vente.pk %}"><i data-lucide="file-text"></i> Facture</a>
+  <a class="btn" href="{% url 'vente_facture_pdf' vente.pk %}"><i data-lucide="download"></i> Facture PDF</a>
+  <a class="btn" href="{% url 'vente_ticket' vente.pk %}" target="_blank"><i data-lucide="receipt"></i> Ticket de caisse</a>
+  <a class="btn" href="{% url 'vente_bon_livraison_pdf' vente.pk %}?voir=1" target="_blank"><i data-lucide="truck"></i> Bon de livraison</a>
+  <a class="btn" href="{% url 'vente_list' %}">← Toutes les ventes</a>
+</div>
+
+{% if vente.statut == 'annulee' %}
+<div class="msg msg-error"><i data-lucide="ban"></i><span><strong>Vente annulée</strong> le {{ vente.date_annulation|date:"d/m/Y H:i" }}{% if vente.annulee_par %} par {{ vente.annulee_par }}{% endif %} — « {{ vente.motif_annulation }} ». Les produits sont revenus en stock.</span></div>
+{% endif %}
+
+<div class="grille g-4">
+  <div class="carte kpi"><div class="ic bleu"><i data-lucide="shopping-bag"></i></div><div><div class="lbl">Total {% if vente.a_taxes %}TTC{% endif %}</div><div class="val">{{ vente.total_ttc|espace }} <small>F</small></div><div class="det">{% if vente.a_taxes %}HT {{ vente.total|espace }} · TVA {{ vente.montant_tva|espace }}{% if vente.taux_ca %} · C.A {{ vente.montant_ca|espace }}{% endif %}{% else %}articles{% endif %}</div></div></div>
+  <div class="carte kpi"><div class="ic vert"><i data-lucide="wallet"></i></div><div><div class="lbl">Encaissé</div><div class="val">{{ vente.montant_encaisse|espace }} <small>F</small></div><div class="det"><span class="badge b-{{ vente.statut_paiement }}">{{ vente.get_statut_paiement_display }}</span></div></div></div>
+  <div class="carte kpi"><div class="ic rouge"><i data-lucide="hourglass"></i></div><div><div class="lbl">Reste à payer</div><div class="val">{{ vente.reste_a_payer|espace }} <small>F</small></div><div class="det">{% if vente.avec_livraison %}+ livraison {{ vente.montant_livraison|espace }} F (livreur){% else %}sans livraison{% endif %}</div></div></div>
+  <div class="carte kpi"><div class="ic orange"><i data-lucide="truck"></i></div><div><div class="lbl">À livrer plus tard</div><div class="val">{% if vente.a_articles_en_attente %}Oui{% else %}Non{% endif %}</div><div class="det">articles en attente</div></div></div>
+</div>
+
+<div class="grille g-main">
+  <div class="carte">
+    <div class="carte-tete"><h2><i data-lucide="package"></i> Articles</h2></div>
+    <div class="table-wrap"><table>
+      <tr><th>Produit</th><th class="num">Qté</th><th class="num">P.U</th><th class="num">Total</th><th>Remise au client</th></tr>
+      {% for l in lignes %}
+      <tr><td class="fort">{{ l.produit.nom }} <span class="muted" style="font-weight:400">({{ l.produit.unite }})</span>
+          {% if l.kit_nom_snapshot %}<span class="tag-kit">🎁 {{ l.kit_nom_snapshot }}</span>{% endif %}
+          {% if l.reduction_activee %}<span class="badge b-avance">promo</span>{% endif %}</td>
+        <td class="num">{{ l.quantite }}</td><td class="num">{{ l.prix_applique|espace }}</td><td class="num fort">{{ l.sous_total|espace }}</td>
+        <td>{% if l.a_livrer and not l.livre %}
+            <span class="badge b-livrer">À livrer plus tard</span>
+            {% if vente.statut != 'annulee' %}<form method="post" action="{% url 'ligne_vente_livrer' l.pk %}" style="display:inline">{% csrf_token %}
+              <button class="btn btn-petit" type="submit"><i data-lucide="check"></i> Remis au client</button></form>{% endif %}
+          {% elif l.a_livrer and l.livre %}<span class="badge b-ok">Remis le {{ l.date_livraison|date:"d/m" }}</span>
+          {% else %}<span class="muted">À la vente</span>{% endif %}</td></tr>
+      {% endfor %}
+      <tr style="background:var(--brand-50)"><td class="fort">Total</td><td></td><td></td><td class="num fort">{{ vente.total|espace }}</td><td></td></tr>
+    </table></div>
+    {% if vente.note %}<p class="muted" style="margin-bottom:0">Note : « {{ vente.note|linebreaksbr }} »</p>{% endif %}
+  </div>
+
+  <div>
+    {% if vente.statut != 'annulee' and vente.reste_a_payer %}
+    <div class="carte" style="margin-bottom:16px">
+      <div class="carte-tete"><h2><i data-lucide="hand-coins"></i> Encaisser</h2></div>
+      <form method="post" action="{% url 'vente_encaisser' vente.pk %}">{% csrf_token %}
+        <div class="champ"><label for="montant">Montant reçu (FCFA)</label>
+          <input type="number" name="montant" id="montant" min="1" max="{{ vente.reste_a_payer|floatformat:0 }}" step="1" placeholder="Reste : {{ vente.reste_a_payer|espace }}"></div>
+        <div class="barre-actions" style="margin:0">
+          <button class="btn btn-primaire" type="submit">Encaisser</button>
+          <button class="btn" type="submit" name="tout" value="1">Tout encaisser ({{ vente.reste_a_payer|espace }} F)</button>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+
+    <div class="carte" style="margin-bottom:16px">
+      <div class="carte-tete"><h2><i data-lucide="user"></i> Client</h2></div>
+      <table>
+        <tr><td class="muted">Nom</td><td class="fort">{{ vente.nom_client_display }}{% if vente.client %} <span class="badge b-ok">client enregistré</span>{% endif %}</td></tr>
+        {% if vente.client_telephone %}<tr><td class="muted">Téléphone</td><td>{{ vente.client_telephone }}</td></tr>{% endif %}
+        {% if vente.adresse_client %}<tr><td class="muted">Adresse</td><td>{{ vente.adresse_client }}</td></tr>{% endif %}
+        {% if vente.avec_livraison %}<tr><td class="muted">Livraison</td><td>{{ vente.montant_livraison|espace }} F{% if vente.adresse_livraison %} — {{ vente.adresse_livraison }}{% endif %}</td></tr>{% endif %}
+      </table>
+    </div>
+
+    <div class="carte" style="margin-bottom:16px">
+      <div class="carte-tete"><h2><i data-lucide="wallet"></i> Encaissements</h2></div>
+      <table>
+        {% for e in encaissements %}<tr><td>{{ e.date|date:"d/m/Y H:i" }}<div class="muted" style="font-size:12px">{{ e.note }}</div></td><td class="num fort">{{ e.montant|espace }} F</td></tr>
+        {% empty %}<tr><td class="vide">Rien d'encaissé pour l'instant.</td></tr>{% endfor %}
+      </table>
+    </div>
+
+    {% if vente.statut != 'annulee' %}
+    <div class="carte">
+      <div class="carte-tete"><h2><i data-lucide="ban"></i> Annuler la vente</h2></div>
+      <p class="muted" style="margin-top:0">Les produits reviennent en stock. Les super admins sont prévenus par email.</p>
+      <form method="post" action="{% url 'vente_annuler' vente.pk %}" onsubmit="return confirm('Annuler la vente {{ vente.numero }} ?')">{% csrf_token %}
+        <div class="champ"><label for="motif">Raison (obligatoire)</label><textarea name="motif" id="motif" rows="2" required placeholder="Ex. : erreur de saisie, client a rapporté les produits…"></textarea></div>
+        <button class="btn btn-danger" type="submit"><i data-lucide="x"></i> Annuler la vente</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

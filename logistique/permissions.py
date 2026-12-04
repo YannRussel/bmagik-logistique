@@ -55,6 +55,33 @@ def sites_visibles(user):
     return Site.objects.filter(actif=True)
 
 
+def avec_controleurs():
+    from django.conf import settings
+    return getattr(settings, "AVEC_CONTROLEURS", True)
+
+
+def roles_disponibles():
+    """Rôles proposés à la création d'un compte."""
+    from .models import Profil
+    if avec_controleurs():
+        return Profil.ROLES
+    return [(c, n) for c, n in Profil.ROLES if c in GESTION]
+
+
+def pages_controleurs(vue):
+    """Pages réservées au fonctionnement avec contrôleurs : 404 quand ils sont désactivés."""
+    from django.http import Http404
+
+    @wraps(vue)
+    def enveloppe(request, *args, **kwargs):
+        if not avec_controleurs():
+            raise Http404("Page désactivée")
+        return vue(request, *args, **kwargs)
+    return enveloppe
+
+
 def peut_receptionner(user, site):
     r = role_de(user)
+    if not avec_controleurs():
+        return r in GESTION
     return r in (SUPER_ADMIN, CONTROLEUR_GENERAL) or (r == CONTROLEUR and site.controleur_id == user.pk)

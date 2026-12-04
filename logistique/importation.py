@@ -17,7 +17,7 @@ from openpyxl.comments import Comment
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.worksheet.datavalidation import DataValidation
 
-from .models import Produit
+from .models import LigneSortie, Produit
 from .services import ajuster_stock, entree_stock
 
 FEUILLE = "Produits"
@@ -26,14 +26,15 @@ COLONNES = [
     ("Référence", 13, False, "Facultatif. Laisser vide pour une référence automatique (REL-001…). "
                              "Si la référence existe déjà, le produit est mis à jour."),
     ("Article", 34, True, "Nom du produit, tel qu'il apparaîtra dans l'application."),
-    ("Catégorie", 22, True, "Choisir dans la liste : Produit d'entretien, Consommable ou Matériel."),
+    ("Catégorie", 22, True, "Choisir dans la liste : Produit d'entretien, Consommable, Matériel, Équipement / mobilier ou Emballage."),
     ("Unité", 13, True, "Ex. : flacon, bidon, pièce, paire, rouleau, paquet."),
-    ("Prix unitaire (FCFA)", 19, True, "Prix d'une unité, en FCFA, sans espace ni décimale."),
+    ("Prix unitaire (FCFA)", 19, True, "Prix d'achat (coût) d'une unité, en FCFA, sans espace ni décimale. 0 si inconnu."),
     ("Stock actuel au magasin", 22, False, "Quantité comptée aujourd'hui au dépôt. Vide = 0 pour un nouveau produit."),
     ("Seuil au magasin", 17, False, "Alerte quand le stock du dépôt descend à ce niveau. Vide = 10."),
+    ("Prix de vente (FCFA)", 18, False, "Prix affiché à la caisse et sur les factures. Vide = on ne change pas le prix de vente."),
 ]
 LIGNES_MAX = 1000
-EXEMPLE = ["EXEMPLE", "Javel 5 L", "Produit d'entretien", "bidon", 4000, 40, 15]
+EXEMPLE = ["EXEMPLE", "Javel 5 L", "Produit d'entretien", "bidon", 4000, 40, 15, 5500]
 
 BLEU = "0F3A6E"
 POLICE = "Arial"
@@ -123,7 +124,7 @@ def generer_modele():
         ("Où remplir", "Onglet « Produits », à partir de la ligne 3 (cellules jaunes). Une ligne = un produit."),
         ("Ligne 2", "C'est un exemple. Elle est ignorée à l'import : ne la modifiez pas."),
         ("Colonnes *", "Les colonnes en bleu vif avec une étoile sont obligatoires."),
-        ("Catégorie", "Choisir dans la liste déroulante : Produit d'entretien, Consommable ou Matériel."),
+        ("Catégorie", "Choisir dans la liste déroulante : Produit d'entretien, Consommable, Matériel, Équipement / mobilier ou Emballage."),
         ("Nombres", "Prix, stock et seuil : nombres entiers, sans espace, sans « FCFA »."),
         ("Produit déjà existant", "S'il a la même référence (ou le même nom), il est mis à jour : prix, unité, "
                                   "seuil, et le stock est remplacé par la quantité indiquée."),
@@ -224,7 +225,7 @@ def lire_fichier(fichier):
         if not cat:
             erreurs.append(f"Ligne {n} : la catégorie est obligatoire.")
         elif not code_cat:
-            erreurs.append(f"Ligne {n} : catégorie « {cat} » inconnue (Produit d'entretien, Consommable ou Matériel).")
+            erreurs.append(f"Ligne {n} : catégorie « {cat} » inconnue (Produit d'entretien, Consommable, Matériel, Équipement / mobilier ou Emballage).")
         if not unite:
             erreurs.append(f"Ligne {n} : l'unité est obligatoire (flacon, pièce…).")
         prix = _entier(row[4], "Prix unitaire", erreurs, n)
@@ -232,6 +233,7 @@ def lire_fichier(fichier):
             erreurs.append(f"Ligne {n} : le prix unitaire est obligatoire.")
         stock = _entier(row[5], "Stock actuel", erreurs, n)
         seuil = _entier(row[6], "Seuil au magasin", erreurs, n, 10)
+        prix_vente = _entier(row[7], "Prix de vente", erreurs, n)
 
         if ref:
             if ref.upper() in vus_ref:
@@ -245,7 +247,8 @@ def lire_fichier(fichier):
 
         if len(erreurs) == nb_err:
             lignes.append({"ligne": n, "reference": ref, "nom": nom[:150], "categorie": code_cat,
-                           "unite": unite[:30], "prix": prix, "stock": stock, "seuil": seuil})
+                           "unite": unite[:30], "prix": prix, "stock": stock, "seuil": seuil,
+                           "prix_vente": prix_vente})
     wb.close()
 
     if erreurs:
@@ -275,8 +278,14 @@ def importer_produits(fichier, user):
         p.unite = l["unite"]
         p.prix_unitaire = l["prix"]
         p.seuil_alerte = l["seuil"]
+        if l.get("prix_vente") is not None:
+            p.prix_vente = l["prix_vente"]
         p.actif = True
         p.save()
+        if p.prix_unitaire:
+            # Livraisons faites quand le prix n'était pas encore connu (0) : elles prennent ce prix,
+            # sinon le coût par client resterait à 0 pour elles.
+            LigneSortie.objects.filter(produit=p, prix_unitaire=0).update(prix_unitaire=p.prix_unitaire)
 
         if nouveau:
             if l["stock"]:
@@ -293,14 +302,14 @@ def importer_produits(fichier, user):
 
 FEUILLE_DOT = "Liste de base"
 COLONNES_DOT = [
-    ("Site", 30, True, "Nom du site, choisi dans la liste."),
+    ("Client", 30, True, "Nom du client, choisi dans la liste."),
     ("Produit", 38, True, "Choisir dans la liste (référence — nom)."),
     ("Quantité par mois", 18, True, "Quantité livrée normalement chaque mois. 0 = retirer le produit de la liste."),
 ]
 
 
 def generer_modele_dotations():
-    """Fichier Excel pré-rempli avec les listes de base actuelles de tous les sites."""
+    """Fichier Excel pré-rempli avec les listes de base actuelles de tous les clients."""
     from .models import DotationSite, Site
 
     wb = Workbook()
@@ -353,7 +362,7 @@ def generer_modele_dotations():
 
     if sites:
         dv = DataValidation(type="list", formula1=f"=Listes!$A$1:$A${len(sites)}", allow_blank=True,
-                            showErrorMessage=True, error="Choisissez un site dans la liste.")
+                            showErrorMessage=True, error="Choisissez un client dans la liste.")
         dv.add(f"A3:A{derniere}")
         ws.add_data_validation(dv)
     if produits:
@@ -371,16 +380,16 @@ def generer_modele_dotations():
     aide = wb.create_sheet("Mode d'emploi", 1)
     aide.column_dimensions["A"].width = 24
     aide.column_dimensions["B"].width = 90
-    aide.cell(row=1, column=1, value="Bmagik — liste de base des sites").font = Font(name=POLICE, bold=True, size=14, color=BLEU)
+    aide.cell(row=1, column=1, value="Bmagik — liste de base des clients").font = Font(name=POLICE, bold=True, size=14, color=BLEU)
     for rr, (a, b) in enumerate([
-        ("À quoi ça sert", "Pour chaque site : les produits et quantités livrés normalement chaque mois. "
+        ("À quoi ça sert", "Pour chaque client : les produits et quantités livrés normalement chaque mois. "
                            "Ils pré-remplissent la demande d'approvisionnement du mois."),
-        ("Remplir", "Onglet « Liste de base » : une ligne = un produit pour un site. Le fichier contient déjà "
+        ("Remplir", "Onglet « Liste de base » : une ligne = un produit pour un client. Le fichier contient déjà "
                     "les listes actuelles : modifiez, ajoutez ou supprimez des lignes."),
-        ("Remplacement", "Pour chaque site présent dans le fichier, sa liste de base est REMPLACÉE par celle du "
-                         "fichier. Les sites absents du fichier ne changent pas."),
+        ("Remplacement", "Pour chaque client présent dans le fichier, sa liste de base est REMPLACÉE par celle du "
+                         "fichier. Les clients absents du fichier ne changent pas."),
         ("Retirer un produit", "Supprimez sa ligne, ou mettez 0."),
-        ("Importer", "Dans l'application : Sites → un site → « importer depuis Excel »."),
+        ("Importer", "Dans l'application : Clients → un client → « importer depuis Excel »."),
     ], start=3):
         aide.cell(row=rr, column=1, value=a).font = Font(name=POLICE, bold=True)
         c = aide.cell(row=rr, column=2, value=b)
@@ -407,7 +416,7 @@ def _trouver_produit(texte):
 
 @transaction.atomic
 def importer_dotations(fichier):
-    """Remplace la liste de base de chaque site présent dans le fichier. Tout ou rien."""
+    """Remplace la liste de base de chaque client présent dans le fichier. Tout ou rien."""
     from .models import DotationSite, Site
 
     try:
@@ -416,7 +425,7 @@ def importer_dotations(fichier):
         raise ErreurImport(["Ce fichier n'est pas un fichier Excel valide (.xlsx)."])
     ws = wb[FEUILLE_DOT] if FEUILLE_DOT in wb.sheetnames else wb.worksheets[0]
     rows = list(ws.iter_rows(values_only=True))
-    if not rows or _sans_accents(_texte(rows[0][0])).rstrip(" *") != "site":
+    if not rows or _sans_accents(_texte(rows[0][0])).rstrip(" *") not in ("site", "client"):
         raise ErreurImport(["Les colonnes ne correspondent pas au modèle de liste de base. "
                             "Téléchargez-le depuis l'application."])
 
@@ -429,8 +438,8 @@ def importer_dotations(fichier):
             continue
         site = sites.get(_sans_accents(_texte(site_txt))) if _texte(site_txt) else None
         if not site:
-            erreurs.append(f"Ligne {n} : site « {_texte(site_txt)} » inconnu." if _texte(site_txt)
-                           else f"Ligne {n} : le site est obligatoire.")
+            erreurs.append(f"Ligne {n} : client « {_texte(site_txt)} » inconnu." if _texte(site_txt)
+                           else f"Ligne {n} : le client est obligatoire.")
         produit = _trouver_produit(prod_txt)
         if not produit:
             erreurs.append(f"Ligne {n} : produit « {_texte(prod_txt)} » introuvable." if _texte(prod_txt)

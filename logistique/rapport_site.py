@@ -1,5 +1,5 @@
 """
-Rapport d'un site sur une période (ou un mois d'approvisionnement) : PDF et Excel.
+Rapport d'un client sur une période (ou un mois d'approvisionnement) : PDF et Excel.
 
 Contient : résumé par produit (liste de base, demandé, reçu, utilisé, stock actuel),
 chaque livraison avec ses lignes, les utilisations notées et les demandes.
@@ -90,7 +90,7 @@ def excel_site(d, libelle, avec_prix):
 
     cols = [("Réf.", 10, None), ("Produit", 30, None), ("Unité", 10, None), ("Liste de base", 12, N),
             ("Demandé", 10, N), ("Envoyé", 10, N), ("En route (non confirmé)", 13, N), ("Reçu", 10, N),
-            ("Perdu en route", 12, N), ("Utilisé", 10, N), ("Stock actuel sur site", 14, N)]
+            ("Perdu en route", 12, N), ("Utilisé", 10, N), ("Stock actuel chez le client", 14, N)]
     if avec_prix:
         cols += [("Valeur reçue (FCFA)", 16, N), ("Valeur utilisée (FCFA)", 16, N),
                  ("Budget dotation / mois (FCFA)", 18, N)]
@@ -143,14 +143,14 @@ def excel_site(d, libelle, avec_prix):
 
 
 def excel_sites(rapports, libelle, avec_prix):
-    """Un classeur : un onglet Sommaire + un onglet par site."""
+    """Un classeur : un onglet Sommaire + un onglet par client."""
     N = "#,##0"
     wb = Workbook()
-    cols = [("Site", 28, None), ("Sous-contrôleur", 22, None), ("Livraisons", 11, N), ("Liste de base", 12, N),
+    cols = [("Client", 28, None), ("Sous-contrôleur", 22, None), ("Livraisons", 11, N), ("Liste de base", 12, N),
             ("Demandé", 10, N), ("Envoyé", 10, N), ("En route", 10, N), ("Reçu", 10, N), ("Perdu en route", 12, N),
             ("Utilisé", 10, N)]
     if avec_prix:
-        cols += [("Coût du site (FCFA)", 16, N), ("Dotation mensuelle prévue (FCFA)", 18, N)]
+        cols += [("Coût du client (FCFA)", 16, N), ("Dotation mensuelle prévue (FCFA)", 18, N)]
     ws, r0 = exports.feuille(wb, "Sommaire", libelle, cols, premiere=True)
     r = r0
     for d in rapports:
@@ -168,12 +168,12 @@ def excel_sites(rapports, libelle, avec_prix):
 
     cols = [("Produit", 30, None), ("Unité", 10, None), ("Liste de base", 12, N), ("Demandé", 10, N),
             ("Envoyé", 10, N), ("En route", 10, N), ("Reçu", 10, N), ("Perdu en route", 12, N), ("Utilisé", 10, N),
-            ("Stock sur site", 12, N)]
+            ("Stock chez le client", 12, N)]
     if avec_prix:
         cols += [("Valeur reçue (FCFA)", 16, N), ("Budget dotation / mois (FCFA)", 18, N)]
     noms = set()
     for d in rapports:
-        nom = "".join(c for c in d["site"].nom if c not in '[]:*?/\\')[:28] or "Site"
+        nom = "".join(c for c in d["site"].nom if c not in '[]:*?/\\')[:28] or "Client"
         base, k = nom, 2
         while nom.lower() in noms:
             nom, k = f"{base[:25]} {k}", k + 1

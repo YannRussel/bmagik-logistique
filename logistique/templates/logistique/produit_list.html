@@ -34,7 +34,7 @@
   <a class="btn" href="{% url 'stock_export' 'pdf' %}" target="_blank" title="État du stock en PDF"><i data-lucide="file-text"></i> PDF</a>
   <a class="btn" href="{% url 'stock_export' 'xlsx' %}" title="État du stock en Excel"><i data-lucide="file-spreadsheet"></i> Excel</a>
   <a class="btn" href="{% url 'produit_import' %}"><i data-lucide="file-spreadsheet"></i> Importer Excel</a>
-  <a class="btn" href="{% url 'sortie_create' %}"><i data-lucide="truck"></i> Sortie vers site</a>
+  <a class="btn" href="{% url 'sortie_create' %}"><i data-lucide="truck"></i> Sortie vers client</a>
 </div>
 
 <div class="grille g-main">
@@ -48,7 +48,7 @@
       {% for p in produits %}
       <tr {% if not p.actif %}style="opacity:.5"{% endif %}>
         <td class="muted ref">{{ p.reference }}</td>
-        <td class="fort"><div class="cell-nom" style="min-width:150px"><span class="vignette"><i data-lucide="{% if p.categorie == 'entretien' %}spray-can{% elif p.categorie == 'consommable' %}package{% else %}wrench{% endif %}"></i></span><a href="{% url 'produit_detail' p.pk %}">{{ p.nom }}</a></div></td>
+        <td class="fort"><div class="cell-nom" style="min-width:150px"><span class="vignette"><i data-lucide="{% if p.categorie == 'entretien' %}spray-can{% elif p.categorie == 'consommable' %}package{% elif p.categorie == 'equipement' %}monitor{% elif p.categorie == 'emballage' %}box{% else %}wrench{% endif %}"></i></span><a href="{% url 'produit_detail' p.pk %}">{{ p.nom }}</a></div></td>
         <td class="muted">{{ p.get_categorie_display }}</td>
         <td class="num {% if p.statut == 'critique' %}rouge-txt{% elif p.statut == 'alerte' %}orange-txt{% else %}vert-txt{% endif %}">{{ p.stock|espace }} <span class="muted" style="font-weight:400">{{ p.unite }}</span></td>
         <td class="num">{{ p.seuil_alerte }}</td>

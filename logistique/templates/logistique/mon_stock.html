@@ -1,8 +1,8 @@
 {% extends "logistique/base.html" %}
-{% block title %}Stock de mon site{% endblock %}
+{% block title %}Stock chez nous{% endblock %}
 {% block icone %}package{% endblock %}
-{% block h1 %}Stock de mon site{% endblock %}
-{% block sous_titre %}{% if site %}{{ site.nom }} — ce qu'il reste sur place{% else %}Aucun site ne vous est affecté{% endif %}{% endblock %}
+{% block h1 %}Stock chez nous{% endblock %}
+{% block sous_titre %}{% if site %}{{ site.nom }} — ce qu'il reste sur place{% else %}Aucun client ne vous est affecté{% endif %}{% endblock %}
 
 {% block content %}
 {% include "logistique/_choix_site.html" %}
@@ -11,7 +11,7 @@
   <a class="btn btn-primaire" href="{% url 'utilisation_create' %}?site={{ site.pk }}"><i data-lucide="pencil-line"></i> Noter mes utilisations</a>
   <a class="btn" href="{% url 'demande_create' %}?site={{ site.pk }}&type=complementaire"><i data-lucide="clipboard-plus"></i> Demander des produits</a>
   <a class="btn" href="{% url 'site_rapport' site.pk 'pdf' %}" target="_blank"><i data-lucide="file-text"></i> Rapport du mois (PDF)</a>
-  {% if sites|length > 1 %}<a class="btn" href="{% url 'sites_rapport' 'pdf' %}" target="_blank"><i data-lucide="files"></i> Tous mes sites (PDF)</a>{% endif %}
+  {% if sites|length > 1 %}<a class="btn" href="{% url 'sites_rapport' 'pdf' %}" target="_blank"><i data-lucide="files"></i> Tous mes clients (PDF)</a>{% endif %}
 </div>
 
 {% if nb_alertes %}
@@ -35,7 +35,7 @@
       <a class="btn btn-petit" href="{% url 'utilisation_create' %}?site={{ site.pk }}&produit={{ ss.produit_id }}" title="Noter une utilisation"><i data-lucide="minus"></i></a>
     </div>
     {% empty %}
-    <div class="carte vide">Aucun produit sur ce site pour l'instant. Le stock se remplit quand vous confirmez une réception.</div>
+    <div class="carte vide">Aucun produit chez ce client pour l'instant. Le stock se remplit quand vous confirmez une réception.</div>
     {% endfor %}
   </div>
   <div class="carte">

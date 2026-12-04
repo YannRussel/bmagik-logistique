@@ -46,27 +46,31 @@
     <nav class="nav">
       {% if peut_gerer %}
         <a href="{% url 'dashboard' %}" class="{% if page == 'dashboard' %}actif{% endif %}"><i data-lucide="home"></i> Tableau de bord</a>
+        <a href="{% url 'caisse' %}" class="{% if page == 'caisse' %}actif{% endif %}"><i data-lucide="shopping-cart"></i> Caisse</a>
+        <a href="{% url 'vente_list' %}" class="{% if page == 'ventes' or page == 'journal_ventes' or page == 'proformas' or page == 'suivi_clients' or page == 'kits' %}actif{% endif %}"><i data-lucide="receipt"></i> Ventes &amp; factures</a>
         <a href="{% url 'produit_list' %}" class="{% if page == 'stocks' %}actif{% endif %}"><i data-lucide="boxes"></i> Stocks</a>
         <a href="{% url 'entree_list' %}" class="{% if page == 'entrees' %}actif{% endif %}"><i data-lucide="package-plus"></i> Entrées fournisseurs</a>
         <a href="{% url 'fournisseur_list' %}" class="{% if page == 'fournisseurs' %}actif{% endif %}"><i data-lucide="building"></i> Fournisseurs</a>
-        <a href="{% url 'site_list' %}" class="{% if page == 'sites' %}actif{% endif %}"><i data-lucide="map-pin"></i> Sites</a>
-        <a href="{% url 'sortie_list' %}" class="{% if page == 'sorties' %}actif{% endif %}"><i data-lucide="truck"></i> Sorties vers sites</a>
-        <a href="{% url 'reception_list' %}" class="{% if page == 'receptions' %}actif{% endif %}"><i data-lucide="clipboard-check"></i> Réceptions
+        <a href="{% url 'site_list' %}" class="{% if page == 'sites' %}actif{% endif %}"><i data-lucide="map-pin"></i> Clients</a>
+        <a href="{% url 'sortie_list' %}" class="{% if page == 'sorties' %}actif{% endif %}"><i data-lucide="truck"></i> Sorties vers clients</a>
+        <a href="{% url 'reception_list' %}" class="{% if page == 'receptions' %}actif{% endif %}"><i data-lucide="clipboard-check"></i> {% if avec_controleurs %}Réceptions{% else %}Livraisons à confirmer{% endif %}
           {% if nb_en_attente %}<span class="pastille">{{ nb_en_attente }}</span>{% endif %}</a>
+        {% if avec_controleurs %}
         <a href="{% url 'demande_list' %}" class="{% if page == 'demandes' %}actif{% endif %}"><i data-lucide="clipboard-list"></i> Demandes
           {% if nb_demandes %}<span class="pastille">{{ nb_demandes }}</span>{% endif %}</a>
         <a href="{% url 'signalement_list' %}" class="{% if page == 'signalements' %}actif{% endif %}"><i data-lucide="bell-ring"></i> Signalements
           {% if nb_signalements %}<span class="pastille rouge">{{ nb_signalements }}</span>{% endif %}</a>
+        {% endif %}
         <a href="{% url 'appro_mois' %}" class="{% if page == 'appro_mois' %}actif{% endif %}"><i data-lucide="calendar-range"></i> Approvisionnements du mois</a>
         <a href="{% url 'mouvement_list' %}" class="{% if page == 'mouvements' %}actif{% endif %}"><i data-lucide="arrow-left-right"></i> Mouvements</a>
         {% if est_super_admin %}
-          <a href="{% url 'rapport' %}" class="{% if page == 'rapports' %}actif{% endif %}"><i data-lucide="bar-chart-3"></i> Coût par site</a>
+          <a href="{% url 'rapport' %}" class="{% if page == 'rapports' %}actif{% endif %}"><i data-lucide="bar-chart-3"></i> Coût par client</a>
           <a href="{% url 'user_list' %}" class="{% if page == 'utilisateurs' %}actif{% endif %}"><i data-lucide="users"></i> Utilisateurs &amp; rôles</a>
         {% endif %}
-      {% elif est_controleur %}
+      {% elif est_controleur and avec_controleurs %}
         <a href="{% url 'reception_list' %}" class="{% if page == 'receptions' %}actif{% endif %}"><i data-lucide="clipboard-check"></i> Mes réceptions
           {% if nb_en_attente %}<span class="pastille">{{ nb_en_attente }}</span>{% endif %}</a>
-        <a href="{% url 'mon_stock' %}" class="{% if page == 'mon_stock' %}actif{% endif %}"><i data-lucide="package"></i> Stock de mon site
+        <a href="{% url 'mon_stock' %}" class="{% if page == 'mon_stock' %}actif{% endif %}"><i data-lucide="package"></i> Stock chez nous
           {% if nb_alertes_site %}<span class="pastille rouge">{{ nb_alertes_site }}</span>{% endif %}</a>
         <a href="{% url 'utilisation_create' %}" class="{% if page == 'utilisation' %}actif{% endif %}"><i data-lucide="pencil-line"></i> Noter mes utilisations</a>
         <a href="{% url 'demande_create' %}" class="{% if page == 'demander' %}actif{% endif %}"><i data-lucide="clipboard-plus"></i> Demander des produits</a>
@@ -99,7 +103,7 @@
       <div class="user-chip">
         <div class="avatar">{{ user.first_name|default:user.username|first|upper }}</div>
         <div class="nom"><strong>{{ user|nom }}</strong>
-          <small>{% if est_super_admin %}Super administrateur{% elif est_magasinier %}Magasinier{% elif est_controleur %}Contrôleur de site{% endif %}</small></div>
+          <small>{% if est_super_admin %}Super administrateur{% elif est_magasinier %}Magasinier{% elif est_controleur and avec_controleurs %}Contrôleur de client{% endif %}</small></div>
       </div>
     </header>
 

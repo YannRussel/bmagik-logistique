@@ -78,7 +78,7 @@ def creer_sortie(site, lignes, user, note="", date=None, signalements=None, dema
 
     date = date or timezone.now()
     if demande is not None and demande.site_id != site.pk:
-        raise StockError("La demande ne correspond pas à ce site.")
+        raise StockError("La demande ne correspond pas à ce client.")
     sortie = Sortie.objects.create(site=site, cree_par=user, note=note, date_sortie=date,
                                    mois=(mois or (demande.mois if demande else None)), demande=demande)
     for pid, qte in regroupees.items():
@@ -187,7 +187,7 @@ def annuler_sortie(sortie, user, motif=""):
 # ── Côté site : utilisations, seuils, signalements ─────────────────────────
 
 def _signaler_seuil_si_besoin(stock_site, user, envoyer_email=True, date=None):
-    """Crée un signalement automatique si le stock du site est sous son seuil (un seul ouvert à la fois)."""
+    """Crée un signalement automatique si le stock du client est sous son seuil (un seul ouvert à la fois)."""
     if stock_site.statut == "ok":
         return None
     deja = Signalement.objects.filter(site=stock_site.site, produit=stock_site.produit,
@@ -216,7 +216,7 @@ def noter_utilisation(site, produit, quantite, user, note="", date=None, envoyer
     ss, _ = StockSite.objects.select_for_update().get_or_create(site=site, produit=produit)
     if quantite > ss.quantite:
         raise StockError(
-            f"Il ne reste que {ss.quantite} {produit.unite} de {produit.nom} sur le site. "
+            f"Il ne reste que {ss.quantite} {produit.unite} de {produit.nom} chez le client. "
             "Si le stock est faux, faites un signalement."
         )
     ss.quantite -= quantite
@@ -356,7 +356,7 @@ def creer_entree(fournisseur, lignes, user, date=None, reference_fournisseur="",
     - Achat par lot : stock = nb × taille (en unités), prix unitaire = prix du lot ÷ taille.
     - Un nouveau produit doit avoir un prix ; il est créé dans la même opération
       (ou réutilisé s'il existe déjà sous ce nom).
-    - maj_prix : le prix d'achat devient le prix unitaire des produits existants (coût des sites).
+    - maj_prix : le prix d'achat devient le prix unitaire des produits existants (coût des clients).
     """
     propres = []
     for i, l in enumerate(lignes, start=1):

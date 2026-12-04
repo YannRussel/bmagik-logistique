@@ -1,13 +1,13 @@
 {% extends "logistique/pdf/base_pdf.html" %}{% load relota %}
-{% block titre %}Rapport par site — {{ libelle }}{% endblock %}
+{% block titre %}Rapport par client — {{ libelle }}{% endblock %}
 {% block orientation %}landscape{% endblock %}
-{% block h1 %}Rapport par site{% endblock %}
-{% block entete_doc %}<div class="sous">{{ libelle }} · {{ rapports|length }} site{{ rapports|length|pluralize }}</div>{% endblock %}
+{% block h1 %}Rapport par client{% endblock %}
+{% block entete_doc %}<div class="sous">{{ libelle }} · {{ rapports|length }} client{{ rapports|length|pluralize }}</div>{% endblock %}
 {% block contenu %}
 <style>.page-site { page-break-before: always; } .page-site h3 { font-size: 13pt; color: #0f3a6e; margin: 0 0 8px; border-bottom: 2px solid #0f3a6e; padding-bottom: 4px; }</style>
 <h2 style="margin-top:0">Sommaire</h2>
 <table>
-  <thead><tr><th>Site</th><th>Sous-contrôleur</th><th class="num">Livraisons</th><th class="num">Reçu</th><th class="num">Utilisé</th><th class="num">Perdu en route</th>{% if avec_prix %}<th class="num">Coût (reçu)</th>{% endif %}</tr></thead>
+  <thead><tr><th>Client</th><th>Sous-contrôleur</th><th class="num">Livraisons</th><th class="num">Reçu</th><th class="num">Utilisé</th><th class="num">Perdu en route</th>{% if avec_prix %}<th class="num">Coût (reçu)</th>{% endif %}</tr></thead>
   <tbody>{% for d in rapports %}<tr><td class="fort">{{ d.site.nom }}</td><td class="muted">{{ d.site.controleur.get_full_name|default:"—" }}</td><td class="num">{{ d.totaux.nb_livraisons }}</td>
     <td class="num">{{ d.totaux.recu }}</td><td class="num">{{ d.totaux.utilise }}</td><td class="num">{{ d.totaux.ecart }}</td>{% if avec_prix %}<td class="num">{{ d.totaux.valeur_recue|espace }}</td>{% endif %}</tr>{% endfor %}</tbody>
 </table>

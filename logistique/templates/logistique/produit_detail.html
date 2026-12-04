@@ -14,7 +14,7 @@
   <div class="carte kpi"><div class="ic vert"><i data-lucide="boxes"></i></div>
     <div><div class="lbl">Stock central</div><div class="val">{{ produit.stock|espace }}</div><div class="det">{{ produit.unite }}</div></div></div>
   <div class="carte kpi"><div class="ic {% if produit.statut == 'ok' %}vert{% else %}rouge{% endif %}"><i data-lucide="gauge"></i></div>
-    <div><div class="lbl">Seuil magasin / site</div><div class="val">{{ produit.seuil_alerte }} <small>/ {{ produit.seuil_site }}</small></div><div class="det"><span class="badge b-{{ produit.statut }}">{{ produit.statut|capfirst }}</span></div></div></div>
+    <div><div class="lbl">Seuil magasin / client</div><div class="val">{{ produit.seuil_alerte }} <small>/ {{ produit.seuil_site }}</small></div><div class="det"><span class="badge b-{{ produit.statut }}">{{ produit.statut|capfirst }}</span></div></div></div>
   {% if est_super_admin %}
   <div class="carte kpi"><div class="ic orange"><i data-lucide="tag"></i></div>
     <div><div class="lbl">Prix unitaire</div><div class="val">{{ produit.prix_unitaire|espace }} <small>FCFA</small></div></div></div>
@@ -48,10 +48,10 @@
       </form>
     </div>
     <div class="carte">
-      <div class="carte-tete"><h2><i data-lucide="map-pin"></i> Sur les sites</h2></div>
+      <div class="carte-tete"><h2><i data-lucide="map-pin"></i> Chez les clients</h2></div>
       <table>
         {% for ss in sur_sites %}<tr><td>{{ ss.site.nom }}</td><td class="num fort {% if ss.statut != 'ok' %}orange-txt{% endif %}">{{ ss.quantite }}</td><td class="num muted">seuil {{ ss.seuil_effectif }}</td></tr>
-        {% empty %}<tr><td class="vide">Pas encore livré sur un site.</td></tr>{% endfor %}
+        {% empty %}<tr><td class="vide">Pas encore livré chez un client.</td></tr>{% endfor %}
       </table>
     </div>
   </div>

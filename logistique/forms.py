@@ -10,8 +10,9 @@ User = get_user_model()
 class ProduitForm(forms.ModelForm):
     class Meta:
         model = Produit
-        fields = ["reference", "nom", "categorie", "unite", "prix_unitaire", "lot_nom", "lot_qte",
-                  "seuil_alerte", "seuil_site", "actif"]
+        fields = ["reference", "nom", "categorie", "unite", "prix_unitaire", "prix_vente", "montant_reduction",
+                  "est_vendable", "code_barre", "lot_nom", "lot_qte", "seuil_alerte", "seuil_site", "actif"]
+        labels = {"prix_unitaire": "Prix d'achat / coût (FCFA)"}
 
 
 class SiteForm(forms.ModelForm):
@@ -26,6 +27,9 @@ class SiteForm(forms.ModelForm):
             profil__role=Profil.CONTROLEUR, is_active=True
         ).order_by("first_name", "username")
         self.fields["controleur"].label_from_instance = lambda u: u.get_full_name() or u.username
+        from .permissions import avec_controleurs
+        if not avec_controleurs():
+            del self.fields["controleur"]
 
 
 class EntreeForm(forms.Form):
@@ -40,7 +44,7 @@ class AjustementForm(forms.Form):
 
 
 class SignalementForm(forms.Form):
-    site = forms.ModelChoiceField(Site.objects.none(), label="Site")
+    site = forms.ModelChoiceField(Site.objects.none(), label="Client")
     produit = forms.ModelChoiceField(Produit.objects.filter(actif=True), label="Produit qui manque",
                                      required=False, empty_label="— Plusieurs produits / autre —")
     quantite = forms.IntegerField(label="Quantité souhaitée", min_value=1, required=False)
@@ -63,9 +67,9 @@ class UtilisateurForm(forms.Form):
                                 widget=forms.TextInput(attrs={"type": "tel", "placeholder": "06 123 45 67"}))
     role = forms.ChoiceField(label="Rôle", choices=Profil.ROLES)
     sites = forms.ModelMultipleChoiceField(
-        Site.objects.filter(actif=True), label="Sites contrôlés", required=False,
+        Site.objects.filter(actif=True), label="Clients contrôlés", required=False,
         widget=forms.CheckboxSelectMultiple,
-        help_text="Seulement pour un sous-contrôleur (le contrôleur général voit tous les sites)",
+        help_text="Seulement pour un sous-contrôleur (le contrôleur général voit tous les clients)",
     )
     password = forms.CharField(label="Mot de passe", required=False, widget=forms.PasswordInput,
                                help_text="Laisser vide pour ne pas changer")
@@ -74,6 +78,10 @@ class UtilisateurForm(forms.Form):
     def __init__(self, *args, instance=None, **kwargs):
         self.instance = instance
         super().__init__(*args, **kwargs)
+        from .permissions import avec_controleurs, roles_disponibles
+        self.fields["role"].choices = roles_disponibles()
+        if not avec_controleurs():
+            del self.fields["sites"]
         if instance is None:
             self.fields["password"].required = True
             self.fields["password"].help_text = "Au moins 6 caractères"

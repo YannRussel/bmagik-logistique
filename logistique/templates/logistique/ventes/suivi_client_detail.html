@@ -1,0 +1,39 @@
+{% extends "logistique/base.html" %}{% load relota %}
+{% block title %}{{ nom }}{% endblock %}
+{% block icone %}user{% endblock %}
+{% block h1 %}{{ nom }}{% endblock %}
+{% block sous_titre %}{% if telephone %}{{ telephone }} · {% endif %}{{ adresse|default:"" }}{% endblock %}
+{% block content %}
+<div class="barre-actions">
+  <a class="btn" href="{% url 'suivi_clients' %}">← Suivi des clients</a>
+  {% if fiche %}<a class="btn" href="{% url 'site_detail' fiche.pk %}"><i data-lucide="building"></i> Fiche client (livraisons)</a>{% endif %}
+  <a class="btn btn-primaire" href="{% url 'caisse' %}"><i data-lucide="plus"></i> Nouvelle vente</a>
+</div>
+<div class="grille g-4">
+  <div class="carte kpi"><div class="ic bleu"><i data-lucide="receipt"></i></div><div><div class="lbl">Ventes</div><div class="val">{{ nb_ventes }}</div></div></div>
+  <div class="carte kpi"><div class="ic vert"><i data-lucide="shopping-bag"></i></div><div><div class="lbl">Acheté</div><div class="val">{{ achete|espace }} <small>F</small></div></div></div>
+  <div class="carte kpi"><div class="ic vert"><i data-lucide="wallet"></i></div><div><div class="lbl">Payé</div><div class="val">{{ paye|espace }} <small>F</small></div></div></div>
+  <div class="carte kpi"><div class="ic rouge"><i data-lucide="hourglass"></i></div><div><div class="lbl">Reste dû</div><div class="val">{{ reste|espace }} <small>F</small></div><div class="det">{{ nb_impayees }} facture{{ nb_impayees|pluralize }} à payer</div></div></div>
+</div>
+<div class="carte">
+  <div class="carte-tete"><h2><i data-lucide="file-text"></i> Factures</h2>
+    <div class="onglets droite">
+      <a class="onglet {% if not statut %}actif{% endif %}" href="?{{ params }}">Toutes</a>
+      <a class="onglet {% if statut == 'impayees' %}actif{% endif %}" href="?{{ params }}&statut=impayees">À payer</a>
+      <a class="onglet {% if statut == 'payees' %}actif{% endif %}" href="?{{ params }}&statut=payees">Payées</a></div></div>
+  <div class="table-wrap"><table>
+    <tr><th>N°</th><th>Date</th><th>Articles</th><th class="num">Total</th><th class="num">Reste</th><th>Paiement</th><th>Encaisser</th></tr>
+    {% for v in ventes %}
+    <tr><td class="fort"><a href="{% url 'vente_detail' v.pk %}">{{ v.numero }}</a></td><td>{{ v.date_vente|date:"d/m/Y" }}</td>
+      <td style="font-size:12.5px">{% for l in v.lignes_affichage %}{{ l.nom }} ×{{ l.quantite }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+      <td class="num">{{ v.total_ttc|espace }}</td><td class="num {% if v.reste_a_payer %}rouge-txt fort{% endif %}">{{ v.reste_a_payer|espace }}</td>
+      <td><span class="badge b-{{ v.statut_paiement }}">{{ v.get_statut_paiement_display }}</span></td>
+      <td>{% if v.reste_a_payer %}<form method="post" action="{% url 'vente_encaisser' v.pk %}" class="filtres">{% csrf_token %}
+          <input type="hidden" name="next" value="{{ retour }}">
+          <input type="number" name="montant" min="1" step="1" placeholder="Montant" style="width:110px">
+          <button class="btn btn-petit" type="submit">OK</button>
+          <button class="btn btn-petit btn-primaire" type="submit" name="tout" value="1">Tout</button></form>{% else %}<span class="muted">—</span>{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="7" class="vide">Aucune facture.</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endblock %}

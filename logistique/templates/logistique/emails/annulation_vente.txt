@@ -1,0 +1,10 @@
+{% load relota %}La vente {{ vente.numero }} a été annulée.
+
+Client : {{ vente.nom_client_display }}
+Date de la vente : {{ vente.date_vente|date:"d/m/Y H:i" }}
+Montant : {{ vente.total_ttc|fcfa }}
+Annulée par : {{ vente.annulee_par|default:"—" }}, le {{ vente.date_annulation|date:"d/m/Y H:i" }}
+Raison : {{ vente.motif_annulation }}
+
+Les produits ont été remis en stock.
+{{ lien }}

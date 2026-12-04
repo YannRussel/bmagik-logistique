@@ -30,7 +30,7 @@
 {% if resume %}
 <h2>Résumé par article</h2>
 <table>
-  <thead><tr><th>Réf.</th><th>Article</th><th class="num">Entrées</th><th class="num">Sorties vers sites</th><th class="num">Ajustements</th><th class="num">Retours</th><th class="num">Variation</th><th class="num">Stock actuel</th></tr></thead>
+  <thead><tr><th>Réf.</th><th>Article</th><th class="num">Entrées</th><th class="num">Sorties vers clients</th><th class="num">Ajustements</th><th class="num">Retours</th><th class="num">Variation</th><th class="num">Stock actuel</th></tr></thead>
   <tbody>{% for r in resume %}<tr><td class="muted">{{ r.p.reference }}</td><td class="fort">{{ r.p.nom }} <span class="muted">({{ r.p.unite }})</span></td>
     <td class="num">{{ r.entree|espace }}</td><td class="num">{{ r.sortie|espace }}</td><td class="num">{{ r.ajustement|espace }}</td><td class="num">{{ r.retour|espace }}</td>
     <td class="num fort">{% if r.variation > 0 %}+{% endif %}{{ r.variation|espace }}</td><td class="num">{{ r.p.stock|espace }}</td></tr>{% endfor %}</tbody>

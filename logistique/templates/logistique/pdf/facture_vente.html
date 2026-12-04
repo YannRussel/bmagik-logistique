@@ -1,0 +1,10 @@
+{% load relota %}<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Facture {{ vente.numero }}</title>
+<style>
+  @page { size: A4; margin: 14mm 13mm 16mm;
+    @bottom-right { content: "Page " counter(page) " / " counter(pages); font: 7.5pt "DejaVu Sans", sans-serif; color: #8a8fa8; } }
+  body { margin: 0; }
+  .fdoc { font-family: "DejaVu Sans", Arial, sans-serif !important; font-size: 9.5pt !important; }
+</style></head><body>
+{% include "logistique/ventes/_document.html" with doc=vente est_proforma=False logo_src=logo_doc %}
+</body></html>

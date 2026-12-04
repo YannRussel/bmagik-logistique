@@ -1,6 +1,6 @@
 {% load relota %}RELOTA LOGISTIQUE — {{ sig.get_type_display }}
 
-Site : {{ sig.site.nom }}
+Client : {{ sig.site.nom }}
 {% if sig.produit %}Produit : {{ sig.produit.nom }}
 {% endif %}{% if sig.quantite_souhaitee %}Quantité souhaitée : {{ sig.quantite_souhaitee }}
 {% endif %}{% if sig.message %}Message : {{ sig.message }}

@@ -1,0 +1,18 @@
+{% extends "logistique/base.html" %}{% load relota static %}
+{% block title %}Facture {{ vente.numero }}{% endblock %}
+{% block icone %}file-text{% endblock %}
+{% block h1 %}Facture {{ vente.numero }}{% endblock %}
+{% block sous_titre %}{{ vente.nom_client_display }} · {{ vente.date_vente|date:"d/m/Y H:i" }}{% endblock %}
+{% block content %}
+<div class="barre-actions">
+  <a class="btn btn-primaire" href="{% url 'vente_facture_pdf' vente.pk %}"><i data-lucide="download"></i> Télécharger le PDF</a>
+  <a class="btn" href="{% url 'vente_facture_pdf' vente.pk %}?voir=1" target="_blank"><i data-lucide="eye"></i> Voir le PDF</a>
+  <button class="btn" type="button" onclick="window.print()"><i data-lucide="printer"></i> Imprimer</button>
+  <a class="btn" href="{% url 'vente_ticket' vente.pk %}" target="_blank"><i data-lucide="receipt"></i> Ticket</a>
+  <a class="btn" href="{% url 'vente_detail' vente.pk %}">← Détail de la vente</a>
+</div>
+<div class="doc-facture">
+  {% static "logistique/img/logo-bmagik.png" as logo_src %}
+  {% include "logistique/ventes/_document.html" with doc=vente est_proforma=False logo_src=logo_src %}
+</div>
+{% endblock %}

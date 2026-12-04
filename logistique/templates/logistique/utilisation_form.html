@@ -2,7 +2,7 @@
 {% block title %}Noter mes utilisations{% endblock %}
 {% block icone %}pencil-line{% endblock %}
 {% block h1 %}Noter mes utilisations{% endblock %}
-{% block sous_titre %}{{ site.nom }} — indiquez ce qui a été utilisé, le stock du site se met à jour{% endblock %}
+{% block sous_titre %}{{ site.nom }} — indiquez ce qui a été utilisé, le stock du client se met à jour{% endblock %}
 
 {% block content %}
 {% include "logistique/_choix_site.html" %}
@@ -18,7 +18,7 @@
            {% if focus == ss.produit_id|stringformat:'s' %}autofocus{% endif %}>
   </label>
   {% empty %}
-  <div class="carte vide">Aucun produit en stock sur ce site. Confirmez d'abord une réception.</div>
+  <div class="carte vide">Aucun produit en stock chez ce client. Confirmez d'abord une réception.</div>
   {% endfor %}
 
   {% if stock %}

@@ -1,0 +1,33 @@
+{% load relota static %}<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ticket {{ vente.numero }}</title>
+<style>
+  @page { size: 80mm auto; margin: 3mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #eef0f6; font-family: "DejaVu Sans Mono", "Courier New", monospace; color: #000; }
+  .actions { display: flex; gap: 8px; justify-content: center; padding: 14px; flex-wrap: wrap; font-family: "Plus Jakarta Sans", system-ui, sans-serif; }
+  .actions a, .actions button { border: 1px solid #c9cfe0; background: #fff; color: #1d2340; padding: 9px 14px; border-radius: 10px; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; }
+  .actions .primaire { background: #5a44c8; color: #fff; border-color: #5a44c8; }
+  .ticket { width: 74mm; margin: 0 auto 14px; background: #fff; padding: 4mm 3mm; font-size: 11px; line-height: 1.35; }
+  .centre { text-align: center; }
+  .gras { font-weight: bold; }
+  .sep { border-top: 1px dashed #000; margin: 6px 0; }
+  table { width: 100%; border-collapse: collapse; }
+  td { vertical-align: top; padding: 1px 0; }
+  .d { text-align: right; white-space: nowrap; }
+  .total td { font-size: 13px; font-weight: bold; padding-top: 3px; }
+  .exemplaire { font-size: 10px; text-align: center; border: 1px solid #000; padding: 1px; margin-bottom: 5px; }
+  .coupe { page-break-after: always; }
+  @media print { body { background: #fff; } .actions { display: none; } .ticket { margin: 0; width: auto; } }
+</style></head>
+<body>
+<div class="actions">
+  <button class="primaire" onclick="window.print()">🖨️ Imprimer</button>
+  <a href="{% url 'vente_facture' vente.pk %}">📄 Facture</a>
+  <a href="{% url 'vente_detail' vente.pk %}">Détail de la vente</a>
+  <a href="{% url 'caisse' %}">➕ Nouvelle vente</a>
+</div>
+{% include "logistique/ventes/_ticket_contenu.html" with exemplaire="EXEMPLAIRE CLIENT" coupe=True %}
+{% include "logistique/ventes/_ticket_contenu.html" with exemplaire="EXEMPLAIRE MAGASIN" coupe=False resume=True %}
+{% if imprimer %}<script>window.addEventListener('load', () => setTimeout(() => window.print(), 300));</script>{% endif %}
+</body></html>
