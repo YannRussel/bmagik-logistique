@@ -14,7 +14,7 @@ from openpyxl.utils import get_column_letter
 from .models import DemandeAppro, DotationSite, LigneDemande, LigneSortie, Site, Sortie
 
 POLICE = "Arial"
-BLEU = "0F3A6E"
+BLEU = "5a44c8"
 MOIS_FR = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre",
            "octobre", "novembre", "décembre"]
 

@@ -105,7 +105,7 @@ class Command(BaseCommand):
 
         fournisseurs = [
             Fournisseur.objects.get_or_create(nom=nom, defaults=d)[0] for nom, d in [
-                ("B.Magik", {"contact": "Service commercial", "telephone": "06 500 10 10", "adresse": "Brazzaville",
+                ("Bmagik", {"contact": "Service commercial", "telephone": "06 500 10 10", "adresse": "Brazzaville",
                              "produits_fournis": "Nettoyant magique, Magic'cuv, Libala"}),
                 ("Congo Hygiène Distribution", {"contact": "M. Batchi", "telephone": "05 520 33 44",
                                                 "email": "commandes@example.com", "adresse": "Avenue de la Paix, Poto-Poto",

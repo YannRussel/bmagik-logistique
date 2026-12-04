@@ -23,7 +23,7 @@ from .services import ajuster_stock, entree_stock
 FEUILLE = "Produits"
 COLONNES = [
     # (en-tête, largeur, obligatoire, aide)
-    ("Référence", 13, False, "Facultatif. Laisser vide pour une référence automatique (REL-001…). "
+    ("Référence", 13, False, "Facultatif. Laisser vide pour une référence automatique (BMG-001…). "
                              "Si la référence existe déjà, le produit est mis à jour."),
     ("Article", 34, True, "Nom du produit, tel qu'il apparaîtra dans l'application."),
     ("Catégorie", 22, True, "Choisir dans la liste : Produit d'entretien, Consommable, Matériel, Équipement / mobilier ou Emballage."),
@@ -36,7 +36,7 @@ COLONNES = [
 LIGNES_MAX = 1000
 EXEMPLE = ["EXEMPLE", "Javel 5 L", "Produit d'entretien", "bidon", 4000, 40, 15, 5500]
 
-BLEU = "0F3A6E"
+BLEU = "5a44c8"
 POLICE = "Arial"
 
 
@@ -49,7 +49,7 @@ def generer_modele():
 
     entete_font = Font(name=POLICE, bold=True, color="FFFFFF", size=11)
     entete_fill = PatternFill("solid", fgColor=BLEU)
-    oblig_fill = PatternFill("solid", fgColor="1A56A6")
+    oblig_fill = PatternFill("solid", fgColor="4a35b8")
     fin = Side(style="thin", color="C9D4E5")
     bordure = Border(left=fin, right=fin, top=fin, bottom=fin)
     saisie_fill = PatternFill("solid", fgColor="FFFDE7")  # jaune pâle = cellules à remplir
@@ -321,7 +321,7 @@ def generer_modele_dotations():
     for i, (titre, largeur, _, aide) in enumerate(COLONNES_DOT, start=1):
         c = ws.cell(row=1, column=i, value=titre + " *")
         c.font = Font(name=POLICE, bold=True, color="FFFFFF")
-        c.fill = PatternFill("solid", fgColor="1A56A6")
+        c.fill = PatternFill("solid", fgColor="4a35b8")
         c.alignment = Alignment(horizontal="center", vertical="center")
         c.border = bordure
         c.comment = Comment(aide, "Bmagik")
@@ -329,7 +329,7 @@ def generer_modele_dotations():
     ws.row_dimensions[1].height = 26
 
     gris = Font(name=POLICE, italic=True, color="8A94A6")
-    for i, v in enumerate(["EXEMPLE", "REL-004 — Javel 5 L", 6], start=1):
+    for i, v in enumerate(["EXEMPLE", "BMG-004 — Javel 5 L", 6], start=1):
         c = ws.cell(row=2, column=i, value=v)
         c.font = gris
         c.border = bordure

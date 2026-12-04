@@ -68,7 +68,7 @@
       <div class="carte-tete"><h2><i data-lucide="pie-chart"></i> Résumé du stock</h2></div>
       <div class="chart-box petit"><canvas id="c-rep"></canvas></div>
       <ul class="legende" style="margin-top:12px">
-        {% for r in repartition %}<li><span class="c" style="background:{% cycle '#1a56a6' '#8db8f0' '#c9d8ee' %}"></span>{{ r.nom }} <span class="muted">({{ r.nb }})</span><span class="p">{{ r.nb|pourcent:nb_produits }}%</span></li>{% endfor %}
+        {% for r in repartition %}<li><span class="c" style="background:{% cycle '#4a35b8' '#8db8f0' '#c9d8ee' %}"></span>{{ r.nom }} <span class="muted">({{ r.nb }})</span><span class="p">{{ r.nb|pourcent:nb_produits }}%</span></li>{% endfor %}
       </ul>
     </div>
     <div class="carte" style="margin-bottom:16px">
@@ -93,7 +93,7 @@
   const rep = data('d-rep');
   new Chart(document.getElementById('c-rep'), {
     type: 'doughnut',
-    data: { labels: rep.labels, datasets: [{ data: rep.values, backgroundColor: ['#1a56a6', '#8db8f0', '#c9d8ee'], borderWidth: 2 }] },
+    data: { labels: rep.labels, datasets: [{ data: rep.values, backgroundColor: ['#4a35b8', '#8db8f0', '#c9d8ee'], borderWidth: 2 }] },
     options: { cutout: '62%' }
   });
 </script>

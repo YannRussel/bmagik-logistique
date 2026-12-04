@@ -1,4 +1,4 @@
-{% load relota %}RELOTA LOGISTIQUE — {{ sig.get_type_display }}
+{% load relota %}BMAGIK — {{ sig.get_type_display }}
 
 Client : {{ sig.site.nom }}
 {% if sig.produit %}Produit : {{ sig.produit.nom }}

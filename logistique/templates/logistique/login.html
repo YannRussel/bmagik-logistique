@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Connexion — Bmagik</title>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'logistique/css/app.css' %}">
+  <link rel="stylesheet" href="{% static 'logistique/css/app.css' %}?v=20261204b">
   {% include "logistique/_head_app.html" %}
   <script src="{% static 'logistique/vendor/lucide.min.js' %}"></script>
 </head>
@@ -14,8 +14,8 @@
   <button class="btn btn-theme login-theme" id="btn-theme" type="button" title="Thème"><i data-lucide="monitor"></i></button>
   <div class="login-carte">
     <div class="brand">
-      <div class="brand-logo"><i data-lucide="leaf"></i></div>
-      <div class="brand-nom">Bmagik</div>
+      <img id="logo-login" src="{% static 'logistique/img/logo-bmagik.png' %}" data-clair="{% static 'logistique/img/logo-bmagik.png' %}"
+           data-sombre="{% static 'logistique/img/logo-bmagik-blanc.png' %}" alt="Bmagik" style="width:150px;height:auto;display:block;margin:0 auto 6px">
       <div class="brand-sous">Grande Galerie de distribution des produits</div>
     </div>
     {% if form.errors %}<div class="msg msg-error">Numéro de téléphone ou mot de passe incorrect.</div>{% endif %}
@@ -36,7 +36,8 @@
   (function () {
     const b = document.getElementById('btn-theme');
     const infos = { '': ['monitor', 'Thème : automatique'], dark: ['moon', 'Thème : sombre'], light: ['sun', 'Thème : clair'] };
-    function icone() { const [i, t] = infos[Theme.get()]; b.innerHTML = '<i data-lucide="' + i + '"></i>'; b.title = t; lucide.createIcons(); }
+    function icone() { const [i, t] = infos[Theme.get()]; b.innerHTML = '<i data-lucide="' + i + '"></i>'; b.title = t; lucide.createIcons();
+      const lg = document.getElementById('logo-login'); if (lg) lg.src = Theme.sombre() ? lg.dataset.sombre : lg.dataset.clair; }
     b.onclick = () => { Theme.suivant(); icone(); }; icone();
   })();
 </script>

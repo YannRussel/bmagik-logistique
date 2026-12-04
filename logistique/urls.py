@@ -42,6 +42,7 @@ urlpatterns = [
     path("sorties/<int:pk>/pdf/", views.sortie_pdf, name="sortie_pdf"),
     path("sorties/<int:pk>/reception/", views.reception, name="reception"),
     path("sorties/<int:pk>/annuler/", views.sortie_annuler, name="sortie_annuler"),
+    path("sorties/<int:pk>/prix/", views.sortie_prix, name="sortie_prix"),
     path("receptions/", views.reception_list, name="reception_list"),
     # Côté contrôleur
     path("mon-stock/", views.mon_stock, name="mon_stock"),

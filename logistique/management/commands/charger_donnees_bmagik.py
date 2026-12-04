@@ -1,5 +1,5 @@
 """
-Charge le stock de départ de B.Magik et les sorties de décembre 2026 vers Ets Raïna Elota.
+Charge le stock de départ de Bmagik et les sorties de décembre 2026 vers Ets Raïna Elota.
 
     python manage.py charger_donnees_bmagik            # refuse si la base contient déjà des produits
     python manage.py charger_donnees_bmagik --si-vide  # ne fait rien (sans erreur) si déjà chargé — pour build.sh
@@ -157,7 +157,7 @@ def bon_de(ligne):
 
 
 class Command(BaseCommand):
-    help = "Charge l'inventaire de départ B.Magik et les sorties de décembre 2026 vers Ets Raïna Elota."
+    help = "Charge l'inventaire de départ Bmagik et les sorties de décembre 2026 vers Ets Raïna Elota."
 
     def add_arguments(self, parser):
         parser.add_argument("--si-vide", action="store_true",
@@ -166,7 +166,7 @@ class Command(BaseCommand):
     def handle(self, *args, si_vide=False, **opts):
         if Produit.objects.exists() or Sortie.objects.exists():
             if si_vide:
-                self.stdout.write("Données B.Magik : base déjà remplie, rien à charger.")
+                self.stdout.write("Données Bmagik : base déjà remplie, rien à charger.")
                 return
             raise CommandError("La base contient déjà des produits ou des sorties : rien n'a été chargé.")
 

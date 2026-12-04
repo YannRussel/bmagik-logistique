@@ -872,6 +872,31 @@ def sortie_create(request):
     })
 
 
+@require_POST
+@role_requis(SUPER_ADMIN)
+def sortie_prix(request, pk):
+    """Le super admin met ou corrige les prix d'une sortie déjà faite (ex. sorties enregistrées à 0 F)."""
+    from .services import modifier_prix_sortie
+    sortie = get_object_or_404(Sortie, pk=pk)
+    lignes = list(sortie.lignes.select_related("produit"))
+    if request.POST.get("action") == "prix_vente":
+        prix = {l.pk: l.produit.prix_vente for l in lignes if not l.prix_unitaire and l.produit.prix_vente}
+    else:
+        prix = {}
+        for l in lignes:
+            brut = (request.POST.get(f"prix_{l.pk}") or "").replace(" ", "").replace("\u202f", "")
+            if brut.isdigit():
+                prix[l.pk] = int(brut)
+    n = modifier_prix_sortie(sortie, prix, maj_prix_vente=request.POST.get("maj_prix_vente") == "on")
+    if n:
+        messages.success(request, f"{n} prix modifié{'s' if n > 1 else ''} sur {sortie.numero}. Le stock n'a pas bougé.")
+    elif request.POST.get("action") == "prix_vente":
+        messages.info(request, "Aucune ligne à 0 F n'a de prix de vente sur sa fiche produit pour l'instant.")
+    else:
+        messages.info(request, "Aucun prix n'a changé.")
+    return redirect("sortie_detail", pk=pk)
+
+
 @login_required
 def sortie_detail(request, pk):
     sortie = get_object_or_404(sorties_visibles(request.user), pk=pk)
@@ -1181,17 +1206,17 @@ def manifest(request):
     return JsonResponse({
         "name": "Bmagik",
         "short_name": "Bmagik",
-        "description": "Stocks, livraisons et clients",
+        "description": "Stocks, livraisons, caisse et factures",
         "start_url": "/",
         "scope": "/",
         "display": "standalone",
-        "background_color": "#0f3a6e",
-        "theme_color": "#0f3a6e",
+        "background_color": "#ffffff",
+        "theme_color": "#5a44c8",
         "lang": "fr",
         "icons": [
-            {"src": static("logistique/icones/icone-192.png"), "sizes": "192x192", "type": "image/png"},
-            {"src": static("logistique/icones/icone-512.png"), "sizes": "512x512", "type": "image/png"},
-            {"src": static("logistique/icones/icone-maskable-512.png"), "sizes": "512x512", "type": "image/png",
+            {"src": static("logistique/icones/icone-192.png") + "?v=2", "sizes": "192x192", "type": "image/png"},
+            {"src": static("logistique/icones/icone-512.png") + "?v=2", "sizes": "512x512", "type": "image/png"},
+            {"src": static("logistique/icones/icone-maskable-512.png") + "?v=2", "sizes": "512x512", "type": "image/png",
              "purpose": "maskable"},
         ],
     }, content_type="application/manifest+json")

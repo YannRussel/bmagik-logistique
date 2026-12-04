@@ -445,3 +445,26 @@ def faire_inventaire(comptages, user, note=""):
             ajuster_stock(p, int(compte), user, note or "Inventaire")
             modifies.append(p)
     return modifies
+
+
+@transaction.atomic
+def modifier_prix_sortie(sortie, prix_par_ligne, maj_prix_vente=False):
+    """
+    prix_par_ligne : {ligne_id: prix}. Change le prix des lignes d'une sortie déjà faite
+    (le stock ne bouge pas). maj_prix_vente : le prix devient aussi le prix de vente du produit
+    quand celui-ci n'en a pas encore. Retourne le nombre de lignes modifiées.
+    """
+    n = 0
+    for ligne in sortie.lignes.select_related("produit"):
+        if ligne.pk not in prix_par_ligne:
+            continue
+        prix = prix_par_ligne[ligne.pk]
+        if prix is None or prix < 0:
+            continue
+        if prix != ligne.prix_unitaire:
+            ligne.prix_unitaire = prix
+            ligne.save(update_fields=["prix_unitaire"])
+            n += 1
+        if maj_prix_vente and prix > 0 and not ligne.produit.prix_vente:
+            Produit.objects.filter(pk=ligne.produit_id).update(prix_vente=prix)
+    return n

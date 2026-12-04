@@ -1,4 +1,4 @@
-# B.Magik Logistique — dépôt central et livraisons aux clients
+# Bmagik Logistique — dépôt central et livraisons aux clients
 
 Application Django de gestion du stock central et des livraisons vers les **clients** (résidences, hôpitaux, bureaux, centres commerciaux…).
 
@@ -29,12 +29,12 @@ ne l'a pas confirmée : les produits reviennent en stock.
 
 ## Ventes directes (caisse, factures, proformas)
 
-Repris du système de vente INHPE, avec le design B.Magik (menu « Caisse » et « Ventes & factures ») :
+Repris du système de vente INHPE, avec le design Bmagik (menu « Caisse » et « Ventes & factures ») :
 - **Caisse** : recherche ou scan du code-barres, grille des produits par catégorie, kits promo, panier avec
   prix modifiable pour la vente (prix négocié), prix promo, article « à livrer plus tard ». Une vente n'est jamais
   bloquée par le stock : le stock du magasin descend au plus à 0 et l'article est marqué à livrer.
 - **Validation** : payé / non payé / avance, TVA et C.A (C.A calculé sur la TVA, sur la facture), livraison payée
-  par le client pour le livreur, date modifiable, client enregistré (les clients B.Magik) ou client de passage.
+  par le client pour le livreur, date modifiable, client enregistré (les clients Bmagik) ou client de passage.
 - **Documents** : ticket de caisse 80 mm (exemplaire client + magasin avec le résumé du jour), facture à l'écran
   et en PDF, bon de livraison PDF, proforma PDF.
 - **Après la vente** : encaisser le reste, marquer un article remis, annuler (raison obligatoire, stock remis,
@@ -72,7 +72,7 @@ change pas le stock. Les livraisons enregistrées avec un prix à 0 prennent alo
 - **Entrée de stock** (menu « Entrées fournisseurs » → « Nouvelle entrée ») : un bon par livraison,
   avec le fournisseur (ou « ➕ Nouveau fournisseur… » créé à la volée), le n° de facture / BL, la date,
   et **autant de lignes que nécessaire**. Une ligne peut être « ➕ Nouveau produit… » : on tape son nom,
-  sa catégorie et son unité, il est créé avec sa référence REL-… en même temps que l'entrée.
+  sa catégorie et son unité, il est créé avec sa référence BMG-… en même temps que l'entrée.
   Le magasinier saisit le prix d'achat de la facture ; un nouveau produit doit avoir un prix.
   **Achat par lot** : sur une ligne, « Par lot » (ex. 2 ballons de 100 rouleaux à 17 000 F le ballon) :
   le stock augmente de 200 rouleaux et le prix unitaire est calculé (170 F). Le conditionnement est
@@ -118,7 +118,7 @@ Les PDF utilisent WeasyPrint (déjà dans requirements.txt).
 
 ## Alertes sur téléphone / tablette
 
-Relota s'installe comme une appli (icône sur l'écran d'accueil) et envoie des **notifications même
+Bmagik s'installe comme une appli (icône sur l'écran d'accueil) et envoie des **notifications même
 quand l'appli est fermée** :
 - super admin et magasinier : manque signalé, seuil d'un client atteint, stock du magasin bas ou
   critique, réception incomplète ou confirmée ;
@@ -128,7 +128,7 @@ Chacun active les alertes une fois par appareil : menu **« Alertes sur mon tél
 **« Activer les alertes sur cet appareil »**, puis « Envoyer une alerte de test ».
 - Android : Chrome, rien d'autre à faire (le bouton « Installer l'application » ajoute l'icône).
 - iPhone / iPad (iOS 16.4 ou plus) : dans Safari, Partager → « Sur l'écran d'accueil », puis ouvrir
-  Relota depuis l'icône et activer les alertes.
+  Bmagik depuis l'icône et activer les alertes.
 
 ⚠️ Les alertes ne marchent que sur l'adresse **https://** de l'appli en ligne (Render), pas sur
 `127.0.0.1` depuis un téléphone.
@@ -183,7 +183,7 @@ Tests : `python manage.py test logistique`
 | `EMAIL_PORT` | `587` |
 | `EMAIL_HOST_USER` | l'adresse d'envoi |
 | `EMAIL_HOST_PASSWORD` | mot de passe d'application Gmail |
-| `DEFAULT_FROM_EMAIL` | `Relota Logistique <adresse@gmail.com>` |
+| `DEFAULT_FROM_EMAIL` | `Bmagik <adresse@gmail.com>` |
 | `VAPID_PUBLIC_KEY` | généré par `python manage.py cles_notifications` |
 | `VAPID_PRIVATE_KEY` | généré par la même commande (à garder secret) |
 | `VAPID_EMAIL` | une adresse de contact |
@@ -203,7 +203,7 @@ logistique/
   notifications.py  alertes sur téléphone (Web Push)
   importation.py    modèle Excel et import des produits
   views.py       pages
-  templates/     gabarits HTML (design vert Relota)
+  templates/     gabarits HTML (design Bmagik)
   management/commands/seed_demo.py   données de démo
   tests.py
 ```

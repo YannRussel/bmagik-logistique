@@ -16,6 +16,7 @@
   <div class="carte">
     <div class="carte-tete"><h2><i data-lucide="package"></i> Produits livrés</h2>
       <span class="badge b-{{ sortie.statut }}">{{ sortie.get_statut_display }}</span></div>
+    {% if est_super_admin %}<form method="post" action="{% url 'sortie_prix' sortie.pk %}" id="form-prix">{% csrf_token %}{% endif %}
     <div class="table-wrap"><table>
       <tr><th>Réf.</th><th>Produit</th><th class="num">Envoyé</th><th class="num">Reçu</th>{% if est_super_admin %}<th class="num">Prix unit.</th><th class="num">Valeur envoyée</th>{% endif %}<th></th></tr>
       {% for l in lignes %}
@@ -23,13 +24,24 @@
         <td class="fort">{% if peut_gerer %}<a href="{% url 'produit_detail' l.produit.pk %}">{{ l.produit.nom }}</a>{% else %}{{ l.produit.nom }}{% endif %} <span class="muted" style="font-weight:400">({{ l.produit.unite }})</span></td>
         <td class="num fort">{{ l.quantite_envoyee|espace }}</td>
         <td class="num">{% if l.quantite_recue is None %}<span class="muted">—</span>{% else %}{{ l.quantite_recue|espace }}{% endif %}</td>
-        {% if est_super_admin %}<td class="num">{{ l.prix_unitaire|espace }}</td><td class="num">{{ l.valeur_envoyee|espace }}</td>{% endif %}
+        {% if est_super_admin %}<td class="num"><input type="number" min="0" step="1" name="prix_{{ l.pk }}" value="{{ l.prix_unitaire }}"
+            style="width:110px;text-align:right{% if not l.prix_unitaire %};border-color:var(--rouge){% endif %}"
+            {% if l.produit.prix_vente %}title="Prix de vente actuel du produit : {{ l.produit.prix_vente|espace }} F"{% endif %}></td>
+          <td class="num">{{ l.valeur_envoyee|espace }}</td>{% endif %}
         <td>{% if l.ecart %}<span class="rouge-txt">{{ l.ecart }} manquant{{ l.ecart|pluralize }}</span>{% endif %}</td></tr>
       {% endfor %}
       <tr style="background:var(--brand-50)"><td></td><td class="fort">Total</td><td class="num fort">{{ sortie.nb_articles|espace }}</td>
         <td class="num fort">{% if not sortie.est_en_attente %}{{ sortie.nb_recus|espace }}{% endif %}</td>
         {% if est_super_admin %}<td></td><td class="num fort">{{ sortie.valeur_envoyee|fcfa }}</td>{% endif %}<td></td></tr>
     </table></div>
+    {% if est_super_admin %}
+    <div class="barre-actions" style="margin:12px 0 0">
+      <button class="btn btn-primaire" type="submit" name="action" value="prix"><i data-lucide="save"></i> Enregistrer les prix</button>
+      <button class="btn" type="submit" name="action" value="prix_vente" title="Les lignes à 0 F prennent le prix de vente de la fiche produit"><i data-lucide="wand-sparkles"></i> Mettre les prix de vente des produits</button>
+      <label class="ligne-cochable" style="font-weight:500;font-size:13px"><input type="checkbox" name="maj_prix_vente" checked> Garder ce prix comme prix de vente du produit (s'il n'en a pas)</label>
+    </div>
+    <p class="muted" style="font-size:12.5px;margin:6px 0 0">Changer un prix ici ne touche pas au stock : seul le montant de la livraison change (coût du client, rapports).</p>
+    </form>{% endif %}
   </div>
 
   <div>

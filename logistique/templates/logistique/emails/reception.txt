@@ -1,4 +1,4 @@
-{% load relota %}RELOTA LOGISTIQUE — Réception {% if sortie.statut == 'recue' %}complète{% else %}partielle{% endif %}
+{% load relota %}BMAGIK — Réception {% if sortie.statut == 'recue' %}complète{% else %}partielle{% endif %}
 
 Client : {{ sortie.site.nom }}
 Bon : {{ sortie.numero }}

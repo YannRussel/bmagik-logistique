@@ -1,7 +1,7 @@
 """
-Ventes directes B.Magik : caisse, tickets, factures, bons de livraison, encaissements,
+Ventes directes Bmagik : caisse, tickets, factures, bons de livraison, encaissements,
 annulations, proformas, kits promotionnels, journal des ventes et suivi des clients.
-Repris du système de vente INHPE (même logique), avec le design B.Magik.
+Repris du système de vente INHPE (même logique), avec le design Bmagik.
 """
 import io
 import json
@@ -42,7 +42,7 @@ def _logo_pdf():
 
 def _infos_entreprise():
     return {
-        "nom": getattr(settings, "ENTREPRISE_NOM", "B.Magik"),
+        "nom": getattr(settings, "ENTREPRISE_NOM", "Bmagik"),
         "telephone": getattr(settings, "ENTREPRISE_TELEPHONE", ""),
         "adresse": getattr(settings, "ENTREPRISE_ADRESSE", ""),
         "email": getattr(settings, "ENTREPRISE_EMAIL", ""),
@@ -485,7 +485,7 @@ def export_ventes_excel(request):
     wb = Workbook()
     ws = wb.active
     ws.title = "Ventes"
-    ws["A1"] = f"B.Magik — ventes {libelle or ''}".strip()
+    ws["A1"] = f"Bmagik — ventes {libelle or ''}".strip()
     ws["A1"].font = Font(name="Arial", bold=True, size=14, color="4A35B8")
     titres = ["N°", "Date", "Client", "Téléphone", "Articles", "Total HT", "TVA", "C.A", "Total TTC", "Livraison",
               "Encaissé", "Reste à payer", "Paiement", "Statut", "Vendeur", "Note"]

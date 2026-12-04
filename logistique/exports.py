@@ -19,14 +19,14 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
 POLICE = "Arial"
-BLEU = "0F3A6E"
+BLEU = "5a44c8"
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 # ── PDF ─────────────────────────────────────────────────────────────────────
 
 def _logo_base64():
-    chemin = settings.BASE_DIR / "logistique" / "static" / "logistique" / "icones" / "icone-192.png"
+    chemin = settings.BASE_DIR / "logistique" / "static" / "logistique" / "img" / "logo-bmagik.png"
     try:
         return "data:image/png;base64," + base64.b64encode(chemin.read_bytes()).decode()
     except OSError:

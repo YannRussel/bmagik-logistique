@@ -144,7 +144,7 @@ if EMAIL_HOST:
 else:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
-DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Bmagik <noreply@relota-logistique.com>")
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Bmagik <noreply@bmagik.local>")
 
 # Adresse publique de l'application (pour les liens dans les emails)
 SITE_URL = os.environ.get(
@@ -164,13 +164,13 @@ LOGGING = {
     "handlers": {"console": {"class": "logging.StreamHandler"}},
     "loggers": {"logistique": {"handlers": ["console"], "level": "INFO"}},
 }
-# B.Magik : pas de contrôleurs chez les clients. Le magasinier ou le super admin confirme les livraisons,
+# Bmagik : pas de contrôleurs chez les clients. Le magasinier ou le super admin confirme les livraisons,
 # et les pages des contrôleurs (stock chez le client, utilisations, demandes, signalements) sont cachées.
 # Mettre AVEC_CONTROLEURS=1 dans l'environnement pour les réactiver.
 AVEC_CONTROLEURS = os.environ.get("AVEC_CONTROLEURS") == "1"
 
 # Coordonnées imprimées sur les factures, proformas, tickets et bons de livraison des ventes
-ENTREPRISE_NOM = os.environ.get("ENTREPRISE_NOM", "B.Magik")
+ENTREPRISE_NOM = os.environ.get("ENTREPRISE_NOM", "Bmagik")
 ENTREPRISE_TELEPHONE = os.environ.get("ENTREPRISE_TELEPHONE", "")
 ENTREPRISE_ADRESSE = os.environ.get("ENTREPRISE_ADRESSE", "Brazzaville")
 ENTREPRISE_EMAIL = os.environ.get("ENTREPRISE_EMAIL", "")

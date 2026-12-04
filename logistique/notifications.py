@@ -92,7 +92,7 @@ def _envoyer_maintenant(abonnements, payload):
     from pywebpush import WebPushException, webpush
 
     _, privee = cles_vapid()
-    claims = {"sub": f"mailto:{getattr(settings, 'VAPID_EMAIL', '') or 'admin@relota.local'}"}
+    claims = {"sub": f"mailto:{getattr(settings, 'VAPID_EMAIL', '') or 'admin@bmagik.local'}"}
     for ab in abonnements:
         try:
             webpush(

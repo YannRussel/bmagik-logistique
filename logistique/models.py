@@ -59,7 +59,7 @@ class Produit(models.Model):
     ]
 
     reference = models.CharField("Référence", max_length=20, unique=True, blank=True,
-                                 help_text="Laisser vide pour générer automatiquement (REL-001…)")
+                                 help_text="Laisser vide pour générer automatiquement (BMG-001…)")
     nom = models.CharField("Article", max_length=150)
     categorie = models.CharField("Catégorie", max_length=20, choices=CATEGORIES, default=ENTRETIEN)
     unite = models.CharField("Unité", max_length=30, default="unité")
@@ -95,9 +95,9 @@ class Produit(models.Model):
     def save(self, *args, **kwargs):
         if not self.reference:
             n = Produit.objects.count() + 1
-            while Produit.objects.filter(reference=f"REL-{n:03d}").exists():
+            while Produit.objects.filter(reference=f"BMG-{n:03d}").exists():
                 n += 1
-            self.reference = f"REL-{n:03d}"
+            self.reference = f"BMG-{n:03d}"
         super().save(*args, **kwargs)
 
     @property
@@ -597,7 +597,7 @@ class LigneEntree(models.Model):
 
 
 # ═══ Ventes directes (caisse, factures, proformas, kits) ════════════════════
-# Repris du système de vente INHPE : même logique, adapté au stock central de B.Magik.
+# Repris du système de vente INHPE : même logique, adapté au stock central de Bmagik.
 from decimal import ROUND_HALF_UP, Decimal  # noqa: E402
 
 DEUX = Decimal("0.01")

@@ -32,7 +32,7 @@ class FluxCompletTests(TestCase):
         self.p1.refresh_from_db()
         self.p2.refresh_from_db()
         self.assertEqual((self.p1.stock, self.p2.stock), (40, 25))
-        self.assertEqual(self.p1.reference, "REL-001")
+        self.assertEqual(self.p1.reference, "BMG-001")
 
     def test_stock_insuffisant(self):
         with self.assertRaises(StockError):
@@ -568,7 +568,7 @@ class EntreeFournisseurTests(TestCase):
         self.assertEqual(self.gants.stock, 25)
         eponge = Produit.objects.get(nom="Éponge double face")
         self.assertEqual((eponge.stock, eponge.categorie, eponge.unite, eponge.prix_unitaire), (40, "consommable", "pièce", 1500))
-        self.assertTrue(eponge.reference.startswith("REL-"))
+        self.assertTrue(eponge.reference.startswith("BMG-"))
         self.assertTrue(bon.lignes.get(produit=eponge).nouveau_produit)
         self.assertEqual(eponge.mouvements.get().entree, bon)
         # Réutilisation : le même « nouveau » nom ne crée pas de doublon
@@ -799,7 +799,7 @@ class ChargementBmagikTests(TestCase):
 
 
 class SansControleursTests(TestCase):
-    """B.Magik : seulement super admin et magasinier ; le magasinier confirme les livraisons."""
+    """Bmagik : seulement super admin et magasinier ; le magasinier confirme les livraisons."""
 
     def setUp(self):
         from django.contrib.auth.models import User
@@ -945,3 +945,26 @@ class VentesTests(TestCase):
         importer_produits(buf, None)
         sans_prix.refresh_from_db()
         self.assertEqual((sans_prix.prix_vente, sans_prix.stock), (2500, 3))
+
+
+class PrixSortieTests(TestCase):
+    def test_super_admin_corrige_les_prix_d_une_sortie(self):
+        from django.contrib.auth.models import User
+        admin = User.objects.create_superuser("chef", "c@x.cg", "x")
+        site = Site.objects.create(nom="Ets Raïna Elota")
+        p1 = Produit.objects.create(nom="DNO Fraise")
+        p2 = Produit.objects.create(nom="SP Mangue", prix_vente=2500)
+        entree_stock(p1, 10, admin); entree_stock(p2, 10, admin)
+        s = creer_sortie(site, [(p1.pk, 4), (p2.pk, 2)], admin)
+        l1, l2 = s.lignes.order_by("id")
+        self.client.force_login(admin)
+        self.assertContains(self.client.get(reverse("sortie_detail", args=[s.pk])), "Enregistrer les prix")
+        self.client.post(reverse("sortie_prix", args=[s.pk]), {"action": "prix_vente"})
+        l2.refresh_from_db()
+        self.assertEqual(l2.prix_unitaire, 2500)
+        self.client.post(reverse("sortie_prix", args=[s.pk]), {"action": "prix", f"prix_{l1.pk}": "6500",
+                                                                f"prix_{l2.pk}": "2500", "maj_prix_vente": "on"})
+        l1.refresh_from_db(); p1.refresh_from_db()
+        self.assertEqual((l1.prix_unitaire, p1.prix_vente, p1.stock), (6500, 6500, 6))
+        s.refresh_from_db()
+        self.assertEqual(s.valeur_envoyee, 4 * 6500 + 2 * 2500)
