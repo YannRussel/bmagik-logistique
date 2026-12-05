@@ -12,7 +12,7 @@ from decimal import Decimal
 from django.conf import settings
 from django.contrib import messages
 from django.db import transaction
-from django.db.models import Prefetch, Q
+from django.db.models import Count, Prefetch, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -21,10 +21,11 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from . import exports
-from .models import (EncaissementVente, Kit, LigneKit, LigneVente, Produit, Proforma, Site, Vente)
-from .permissions import GESTION, role_requis
+from .models import (AdresseNotification, EncaissementVente, Kit, LigneKit, LigneVente, Produit, Proforma, Site, Vente)
+from .permissions import GESTION, SUPER_ADMIN, VENTES, role_de, role_requis
 from .ventes_services import (VenteError, annuler_vente, client_depuis_saisie, convertir_proforma, creer_vente,
-                              decimal_ou, encaisser, enregistrer_proforma, livrer_ligne)
+                              decimal_ou, demander_annulation, encaisser, enregistrer_proforma, livrer_ligne,
+                              modifier_vente, refuser_annulation)
 
 JOURS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"]
 MOIS = ["", "janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre",
@@ -58,7 +59,7 @@ def _bornes_jour(d):
 
 
 def _ventes_avec_lignes():
-    return Vente.objects.select_related("client", "vendeur").prefetch_related(
+    return Vente.objects.select_related("client", "vendeur").annotate(nb_modifs=Count("versions", distinct=True)).prefetch_related(
         Prefetch("lignes", queryset=LigneVente.objects.select_related("produit", "kit")), "encaissements")
 
 
@@ -87,6 +88,8 @@ def _lignes_du_panier(request):
     kits = request.POST.getlist("kit_id")
     groupes = request.POST.getlist("kit_groupe")
     differes = request.POST.getlist("a_livrer")
+    reduits = request.POST.getlist("prix_reduit")
+    noms_kits = request.POST.getlist("kit_nom")
     produits = {str(p.pk): p for p in Produit.objects.filter(pk__in=[i for i in ids if i.isdigit()])}
     kits_cache, lignes = {}, []
     for i, (pid, q) in enumerate(zip(ids, qtes)):
@@ -109,11 +112,13 @@ def _lignes_du_panier(request):
             "kit": kits_cache.get(kid) if kid else None,
             "kit_groupe": groupes[i] if i < len(groupes) else "",
             "a_livrer": i < len(differes) and differes[i] == "1",
+            "prix_reduit": decimal_ou(reduits[i], None) if i < len(reduits) and reduits[i] else None,
+            "kit_nom": noms_kits[i] if i < len(noms_kits) else "",
         })
     return lignes
 
 
-def _contexte_caisse(proforma=None):
+def _contexte_caisse(proforma=None, vente=None):
     produits = Produit.objects.filter(actif=True, est_vendable=True).order_by("nom")
     produits_json = [{
         "id": str(p.pk), "nom": p.nom, "ref": p.reference, "cat": p.get_categorie_display(), "unite": p.unite,
@@ -159,19 +164,44 @@ def _contexte_caisse(proforma=None):
             } for l in proforma.lignes.all()],
         }
 
+    if vente is not None:
+        pf = {
+            "id": vente.pk, "numero": vente.numero, "modification": True, "clientId": vente.client_id or "",
+            "clientNom": vente.client_nom or (vente.client.nom if vente.client_id else ""),
+            "clientTel": vente.client_telephone, "clientAdresse": vente.client_adresse, "note": vente.note,
+            "avecLivraison": vente.avec_livraison, "fraisLivraison": float(vente.frais_livraison or 0),
+            "adresseLivraison": vente.adresse_livraison,
+            "dateVente": timezone.localtime(vente.date_vente).strftime("%Y-%m-%dT%H:%M"),
+            "tauxTva": float(vente.taux_tva or 0), "tauxCa": float(vente.taux_ca or 0),
+            "encaisse": float(vente.montant_encaisse),
+            "lignes": [{
+                "produitId": str(l.produit_id), "nom": l.produit.nom, "unite": l.produit.unite,
+                "quantite": l.quantite, "prix": float(l.prix_unitaire),
+                "promo": l.reduction_activee, "prixReduit": float(l.prix_reduit) if l.prix_reduit is not None else None,
+                "kitId": str(l.kit_id or ""), "kitGroupe": l.kit_groupe, "kitNom": l.kit_nom_snapshot,
+                "aLivrer": l.a_livrer,
+            } for l in vente.lignes.select_related("produit")],
+        }
+
     debut, fin = _bornes_jour(timezone.localdate())
     du_jour = list(_ventes_avec_lignes().filter(date_vente__gte=debut, date_vente__lt=fin, statut=Vente.VALIDEE))
     return {
-        "page": "caisse", "proforma": proforma,
+        "page": "caisse", "proforma": proforma, "vente_modif": vente,
         "produits": produits, "kits": kits,
         "donnees_caisse": {"produits": produits_json, "kits": kits_json, "clients": clients, "proforma": pf},
         "jour": _resume(du_jour, debut, fin), "dernieres_ventes": du_jour[:5],
     }
 
 
-@role_requis(*GESTION)
+@role_requis(*VENTES)
 def caisse(request):
-    proforma = None
+    proforma = vente_modif = None
+    vid = request.POST.get("vente_id") or request.GET.get("vente")
+    if vid:
+        vente_modif = Vente.objects.filter(pk=vid).exclude(statut=Vente.ANNULEE).first()
+        if vente_modif is None:
+            messages.error(request, "Cette vente n'existe pas ou a été annulée : elle ne peut pas être modifiée.")
+            return redirect("vente_list")
     pid = request.POST.get("proforma_id") or request.GET.get("proforma")
     if pid:
         proforma = Proforma.objects.filter(pk=pid, statut=Proforma.EN_COURS).first()
@@ -194,6 +224,21 @@ def caisse(request):
             "taux_tva": request.POST.get("taux_tva"), "taux_ca": request.POST.get("taux_ca"),
         }
         try:
+            if vente_modif is not None:
+                date_vente = None
+                try:
+                    date_vente = timezone.make_aware(datetime.strptime(request.POST.get("date_vente", ""), "%Y-%m-%dT%H:%M"))
+                except ValueError:
+                    pass
+                vente, trop = modifier_vente(vente_modif, lignes, request.user, motif=request.POST.get("motif", ""),
+                                             date=date_vente, **commun)
+                messages.success(request, f"{vente.numero} modifiée — nouveau total {vente.total_ttc:,.0f} FCFA."
+                                 .replace(",", " ") + (f" Reste à encaisser : {vente.reste_a_payer:,.0f} FCFA.".replace(",", " ")
+                                                       if vente.reste_a_payer else ""))
+                if trop:
+                    messages.warning(request, f"Le client a déjà payé {trop:,.0f} FCFA de plus que le nouveau total : "
+                                              "à lui rendre.".replace(",", " "))
+                return redirect("vente_detail", pk=vente.pk)
             if request.POST.get("action") == "proforma":
                 valide = None
                 try:
@@ -217,7 +262,7 @@ def caisse(request):
                                 montant_avance=request.POST.get("montant_avance"), **commun)
         except VenteError as e:
             messages.error(request, str(e))
-            return render(request, "logistique/ventes/caisse.html", _contexte_caisse(proforma))
+            return render(request, "logistique/ventes/caisse.html", _contexte_caisse(proforma, vente_modif))
 
         if vente.statut_paiement != Vente.PAYE:
             messages.info(request, f"{vente.numero} : {vente.get_statut_paiement_display().lower()} — "
@@ -228,9 +273,9 @@ def caisse(request):
             messages.success(request, f"{vente.numero} enregistrée — total {vente.total_ttc:,.0f} FCFA".replace(",", " ")
                              + (f" + livraison {vente.frais_livraison:,.0f} FCFA".replace(",", " ")
                                 if vente.avec_livraison else "") + ".")
-        return redirect(f"{reverse('vente_ticket', args=[vente.pk])}?imprimer=1")
+        return redirect(f"{reverse('vente_ticket', args=[vente.pk])}?autoprint=1")
 
-    return render(request, "logistique/ventes/caisse.html", _contexte_caisse(proforma))
+    return render(request, "logistique/ventes/caisse.html", _contexte_caisse(proforma, vente_modif))
 
 
 # ── Documents ───────────────────────────────────────────────────────────────
@@ -239,15 +284,18 @@ def _vente(pk):
     return get_object_or_404(_ventes_avec_lignes(), pk=pk)
 
 
-@role_requis(*GESTION)
+@role_requis(*VENTES)
 def vente_ticket(request, pk):
-    """Ticket de caisse imprimable (80 mm), en double exemplaire : client + magasin."""
+    """
+    Ticket de caisse thermique (rouleau 58 mm), repris tel quel d'INHPE :
+    - navigateur : impression @page 50 mm avec 2 mm de marge à gauche (le bord gauche n'est plus coupé) ;
+    - appli Android (WebView avec window.AndroidPrinter) : texte brut de 32 caractères envoyé à l'imprimante
+      USB / Bluetooth ;
+    - ?autoprint=1 : imprime tout seul puis revient à la caisse.
+    """
     vente = _vente(pk)
-    debut, fin = _bornes_jour(timezone.localtime(vente.date_vente).date())
-    du_jour = list(_ventes_avec_lignes().filter(date_vente__gte=debut, date_vente__lt=fin, statut=Vente.VALIDEE))
     return render(request, "logistique/ventes/ticket.html", {
-        "vente": vente, "lignes": vente.lignes_affichage, "jour": _resume(du_jour, debut, fin),
-        "entreprise": _infos_entreprise(), "imprimer": request.GET.get("imprimer") == "1",
+        "vente": vente, "lignes_affichage": vente.lignes_affichage, "entreprise": _infos_entreprise(),
     })
 
 
@@ -256,20 +304,20 @@ def _contexte_facture(vente):
             "total_net": vente.montant_client}
 
 
-@role_requis(*GESTION)
+@role_requis(*VENTES)
 def vente_facture(request, pk):
     vente = _vente(pk)
     return render(request, "logistique/ventes/facture.html", {**_contexte_facture(vente), "page": "ventes"})
 
 
-@role_requis(*GESTION)
+@role_requis(*VENTES)
 def vente_facture_pdf(request, pk):
     vente = _vente(pk)
     return exports.pdf_response("logistique/pdf/facture_vente.html", {**_contexte_facture(vente), "logo_doc": _logo_pdf()},
                                 f"Facture_{vente.numero}.pdf", request, telecharger=request.GET.get("voir") != "1")
 
 
-@role_requis(*GESTION)
+@role_requis(*VENTES)
 def vente_bon_livraison_pdf(request, pk):
     """Bon de livraison : chaque produit et sa quantité, sans prix (les produits d'un kit un par un)."""
     vente = _vente(pk)
@@ -315,7 +363,7 @@ def _ventes_filtrees(request):
     if f["statut"]:
         ventes = ventes.filter(statut=f["statut"])
     elif mode == "all":
-        ventes = ventes.exclude(statut=Vente.ANNULEE)  # les annulées restent visibles via le filtre Statut
+        ventes = ventes.exclude(statut=Vente.ANNULEE)  # les demandes d'annulation restent visibles (badge)  # les annulées restent visibles via le filtre Statut
     if f["paiement"] in dict(Vente.STATUTS_PAIEMENT):
         ventes = ventes.filter(statut_paiement=f["paiement"])
     elif f["paiement"] == "a_encaisser":
@@ -334,7 +382,7 @@ def _ventes_filtrees(request):
     return mode, ventes, f, libelle, debut, fin
 
 
-@role_requis(*GESTION)
+@role_requis(*VENTES)
 def vente_list(request):
     mode, ventes, f, libelle, debut, fin = _ventes_filtrees(request)
     ventes = list(ventes)
@@ -351,11 +399,13 @@ def vente_list(request):
     })
 
 
-@role_requis(*GESTION)
+@role_requis(*VENTES)
 def vente_detail(request, pk):
     vente = _vente(pk)
+    est_admin = role_de(request.user) == SUPER_ADMIN
     return render(request, "logistique/ventes/vente_detail.html", {
         "page": "ventes", "vente": vente, "lignes": vente.lignes.all(),
+        "versions": vente.versions.select_related("modifie_par") if est_admin else None,
         "encaissements": vente.encaissements.all(), "mouvements": vente.mouvements.select_related("produit"),
     })
 
@@ -368,7 +418,7 @@ def _retour(request, defaut):
 
 
 @require_POST
-@role_requis(*GESTION)
+@role_requis(*VENTES)
 def vente_encaisser(request, pk):
     vente = get_object_or_404(Vente, pk=pk)
     montant = vente.reste_a_payer if request.POST.get("tout") == "1" else request.POST.get("montant")
@@ -385,7 +435,7 @@ def vente_encaisser(request, pk):
 
 
 @require_POST
-@role_requis(*GESTION)
+@role_requis(*VENTES)
 def ligne_vente_livrer(request, pk):
     ligne = get_object_or_404(LigneVente, pk=pk)
     try:
@@ -396,24 +446,106 @@ def ligne_vente_livrer(request, pk):
     return redirect("vente_detail", pk=ligne.vente_id)
 
 
+def _prevenir(vente, evenement):
+    from . import notifications as notif
+    from .emails import envoyer_email_annulation_vente
+    transaction.on_commit(lambda: envoyer_email_annulation_vente(vente.pk, evenement))
+    if evenement == "demande":
+        from .permissions import SUPER_ADMIN as SA
+        from django.contrib.auth import get_user_model
+        from django.db.models import Q as Q_
+        ids = list(get_user_model().objects.filter(Q_(is_superuser=True) | Q_(profil__role=SA), is_active=True)
+                   .values_list("pk", flat=True))
+        notif.notifier(ids, f"Annulation à valider — {vente.numero}", vente.motif_annulation[:120],
+                       reverse("vente_detail", args=[vente.pk]))
+
+
 @require_POST
-@role_requis(*GESTION)
+@role_requis(SUPER_ADMIN)
 def vente_annuler(request, pk):
+    """Super admin : annule directement, ou valide la demande d'annulation."""
     vente = get_object_or_404(Vente, pk=pk)
+    validation = vente.statut == Vente.EN_ANNULATION
     try:
         annuler_vente(vente, request.user, request.POST.get("motif", ""))
-        from .emails import envoyer_email_annulation_vente
-        transaction.on_commit(lambda: envoyer_email_annulation_vente(vente.pk))
-        messages.success(request, f"{vente.numero} annulée — les produits sont revenus en stock. "
-                                  "Les super admins sont prévenus par email.")
+        _prevenir(vente, "validee")
+        messages.success(request, f"{vente.numero} annulée{' (demande validée)' if validation else ''} — les produits "
+                                  "sont revenus en stock. Les adresses de notification sont prévenues par email.")
     except VenteError as e:
         messages.error(request, str(e))
     return _retour(request, reverse("vente_detail", args=[pk]))
 
 
+@require_POST
+@role_requis(*VENTES)
+def vente_demander_annulation(request, pk):
+    vente = get_object_or_404(Vente, pk=pk)
+    try:
+        demander_annulation(vente, request.user, request.POST.get("motif", ""))
+        _prevenir(vente, "demande")
+        messages.success(request, f"Demande d'annulation de {vente.numero} envoyée au super admin. "
+                                  "En attendant, la vente ne compte plus dans les totaux.")
+    except VenteError as e:
+        messages.error(request, str(e))
+    return redirect("vente_detail", pk=pk)
+
+
+@require_POST
+@role_requis(SUPER_ADMIN)
+def vente_refuser_annulation(request, pk):
+    vente = get_object_or_404(Vente, pk=pk)
+    try:
+        refuser_annulation(vente, request.user, request.POST.get("reponse", ""))
+        _prevenir(vente, "refusee")
+        messages.success(request, f"Annulation de {vente.numero} refusée : la vente reste valable.")
+    except VenteError as e:
+        messages.error(request, str(e))
+    return redirect("vente_detail", pk=pk)
+
+
+@role_requis(SUPER_ADMIN)
+def adresses_notification(request):
+    """Super admin : les adresses email prévenues des annulations de ventes (au moins 4 recommandées)."""
+    from django.core.exceptions import ValidationError
+    from django.core.validators import validate_email
+    if request.method == "POST":
+        if request.POST.get("supprimer", "").isdigit():
+            AdresseNotification.objects.filter(pk=int(request.POST["supprimer"])).delete()
+            messages.success(request, "Adresse retirée.")
+        elif request.POST.get("basculer", "").isdigit():
+            a = AdresseNotification.objects.filter(pk=int(request.POST["basculer"])).first()
+            if a:
+                a.active = not a.active
+                a.save(update_fields=["active"])
+        else:
+            ajoutees, erreurs = 0, []
+            for email, nom in zip(request.POST.getlist("email"), request.POST.getlist("nom")):
+                email = email.strip().lower()
+                if not email:
+                    continue
+                try:
+                    validate_email(email)
+                except ValidationError:
+                    erreurs.append(email)
+                    continue
+                _, cree = AdresseNotification.objects.get_or_create(email=email, defaults={"nom": nom.strip()[:100]})
+                ajoutees += cree
+            if ajoutees:
+                messages.success(request, f"{ajoutees} adresse{'s' if ajoutees > 1 else ''} ajoutée{'s' if ajoutees > 1 else ''}.")
+            if erreurs:
+                messages.error(request, "Adresse(s) invalide(s) : " + ", ".join(erreurs))
+        return redirect("adresses_notification")
+    adresses = list(AdresseNotification.objects.all())
+    from .emails import _emails_super_admins
+    return render(request, "logistique/ventes/adresses_notification.html", {
+        "page": "notif_emails", "adresses": adresses, "nb_actives": sum(a.active for a in adresses),
+        "lignes_vides": range(max(4 - len(adresses), 1)), "super_admins": sorted(_emails_super_admins()),
+    })
+
+
 # ── Journal des ventes ──────────────────────────────────────────────────────
 
-@role_requis(*GESTION)
+@role_requis(*VENTES)
 def journal_ventes(request):
     """Ventes regroupées par jour, semaine ou mois, avec les produits les plus vendus."""
     vue = request.GET.get("vue", "jour")
@@ -475,7 +607,7 @@ def journal_ventes(request):
     })
 
 
-@role_requis(*GESTION)
+@role_requis(*VENTES)
 def export_ventes_excel(request):
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font, PatternFill
@@ -511,10 +643,10 @@ def export_ventes_excel(request):
     n = len(ventes) + 3
     if ventes:
         t = n + 1
-        ws.cell(t, 1, "TOTAL").font = Font(name="Arial", bold=True)
+        ws.cell(t, 1, "TOTAL (ventes validées)").font = Font(name="Arial", bold=True)
         for col in "FGHIJKL":
             c = ws[f"{col}{t}"]
-            c.value = f"=SUM({col}4:{col}{n})"
+            c.value = f'=SUMIF($N$4:$N${n},"Validée",{col}4:{col}{n})'  # ni annulées ni demandes d'annulation
             c.font = Font(name="Arial", bold=True)
             c.number_format = "#,##0"
     for col, w in zip("ABCDEFGHIJKLMNOP", [11, 16, 26, 14, 50, 12, 10, 10, 13, 11, 12, 13, 11, 10, 18, 30]):
@@ -529,7 +661,7 @@ def export_ventes_excel(request):
 
 # ── Proformas ───────────────────────────────────────────────────────────────
 
-@role_requis(*GESTION)
+@role_requis(*VENTES)
 def proforma_list(request):
     statut = request.GET.get("statut", "")
     q = request.GET.get("q", "").strip()
@@ -548,13 +680,13 @@ def _contexte_proforma(pf):
     return {"proforma": pf, "lignes": pf.lignes_affichage, "entreprise": _infos_entreprise()}
 
 
-@role_requis(*GESTION)
+@role_requis(*VENTES)
 def proforma_detail(request, pk):
     pf = get_object_or_404(Proforma.objects.prefetch_related("lignes__produit", "lignes__kit"), pk=pk)
     return render(request, "logistique/ventes/proforma_detail.html", {**_contexte_proforma(pf), "page": "proformas"})
 
 
-@role_requis(*GESTION)
+@role_requis(*VENTES)
 def proforma_pdf(request, pk):
     pf = get_object_or_404(Proforma.objects.prefetch_related("lignes__produit", "lignes__kit"), pk=pk)
     return exports.pdf_response("logistique/pdf/proforma.html", {**_contexte_proforma(pf), "logo_doc": _logo_pdf()},
@@ -563,7 +695,7 @@ def proforma_pdf(request, pk):
 
 
 @require_POST
-@role_requis(*GESTION)
+@role_requis(*VENTES)
 def proforma_convertir(request, pk):
     pf = get_object_or_404(Proforma, pk=pk)
     try:
@@ -767,3 +899,31 @@ def suivi_client_detail(request):
         "achete": achete, "paye": achete - reste, "reste": reste, "statut": statut, "params": params.urlencode(),
         "retour": request.get_full_path(),
     })
+
+
+@role_requis(SUPER_ADMIN)
+def vente_historique(request, pk):
+    """Super admin : qui a modifié la vente, quand, pourquoi, et la comparaison avant / après."""
+    vente = get_object_or_404(Vente, pk=pk)
+    versions = list(vente.versions.select_related("modifie_par"))
+    comparaisons = []
+    for v in versions:
+        av = {l["produit_id"]: l for l in v.avant["lignes"]}
+        ap = {l["produit_id"]: l for l in v.apres["lignes"]}
+        lignes = []
+        for pid in list(av) + [p for p in ap if p not in av]:
+            a, b = av.get(pid), ap.get(pid)
+            etat = "retire" if b is None else "ajoute" if a is None else \
+                "modifie" if (a["quantite"], a["prix"]) != (b["quantite"], b["prix"]) else "pareil"
+            lignes.append({"produit": (a or b)["produit"], "reference": (a or b)["reference"], "avant": a, "apres": b,
+                           "etat": etat})
+        champs = []
+        for cle, lib in [("date_vente", "Date"), ("client", "Client"), ("client_telephone", "Téléphone"),
+                         ("client_adresse", "Adresse"), ("note", "Note"), ("frais_livraison", "Livraison"),
+                         ("taux_tva", "TVA (%)"), ("taux_ca", "C.A (%)"), ("total_ttc", "Total"),
+                         ("encaisse", "Encaissé"), ("reste", "Reste à payer"), ("paiement", "Paiement")]:
+            champs.append({"libelle": lib, "avant": v.avant.get(cle), "apres": v.apres.get(cle),
+                           "change": v.avant.get(cle) != v.apres.get(cle)})
+        comparaisons.append({"version": v, "lignes": lignes, "champs": champs})
+    return render(request, "logistique/ventes/vente_historique.html", {
+        "page": "ventes", "vente": vente, "comparaisons": list(reversed(comparaisons))})

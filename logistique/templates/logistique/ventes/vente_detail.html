@@ -9,9 +9,38 @@
   <a class="btn" href="{% url 'vente_facture_pdf' vente.pk %}"><i data-lucide="download"></i> Facture PDF</a>
   <a class="btn" href="{% url 'vente_ticket' vente.pk %}" target="_blank"><i data-lucide="receipt"></i> Ticket de caisse</a>
   <a class="btn" href="{% url 'vente_bon_livraison_pdf' vente.pk %}?voir=1" target="_blank"><i data-lucide="truck"></i> Bon de livraison</a>
+  {% if vente.statut == 'validee' %}<a class="btn" href="{% url 'caisse' %}?vente={{ vente.pk }}"><i data-lucide="pencil"></i> Modifier la vente</a>{% endif %}
+  {% if est_super_admin and versions %}<a class="btn" href="{% url 'vente_historique' vente.pk %}"><i data-lucide="history"></i> Historique ({{ versions|length }})</a>{% endif %}
   <a class="btn" href="{% url 'vente_list' %}">← Toutes les ventes</a>
 </div>
+{% if est_super_admin and versions %}
+<div class="msg msg-warning"><i data-lucide="history"></i><span>Vente modifiée {{ versions|length }} fois — dernière modification par
+  <strong>{{ versions.last.modifie_par_nom|default:"?" }}</strong> le {{ versions.last.date|date:"d/m/Y à H:i" }}.
+  <a href="{% url 'vente_historique' vente.pk %}">Comparer les versions</a></span></div>
+{% endif %}
 
+{% if vente.statut == 'demande_annulation' %}
+<div class="msg msg-error" style="flex-wrap:wrap"><i data-lucide="hourglass"></i><span><strong>Annulation demandée</strong>
+  par {{ vente.annulation_demandee_par|nom:"?" }} le {{ vente.annulation_demandee_le|date:"d/m/Y à H:i" }} — raison : « {{ vente.motif_annulation }} ».
+  {% if est_super_admin %}À vous de valider ou de refuser.{% else %}En attente de la décision du super admin.{% endif %}
+  En attendant, cette vente ne compte plus dans les totaux.</span></div>
+{% if est_super_admin %}
+<div class="grille g-2">
+  <form class="carte" method="post" action="{% url 'vente_annuler' vente.pk %}" onsubmit="return confirm('Valider l\'annulation de {{ vente.numero }} ? Les produits reviendront en stock.')">{% csrf_token %}
+    <div class="carte-tete"><h2><i data-lucide="check"></i> Valider l'annulation</h2></div>
+    <p class="muted" style="margin-top:0">La vente est annulée, les produits reviennent en stock et les adresses de notification sont prévenues.</p>
+    <button class="btn btn-danger" type="submit"><i data-lucide="ban"></i> Valider l'annulation</button>
+  </form>
+  <form class="carte" method="post" action="{% url 'vente_refuser_annulation' vente.pk %}">{% csrf_token %}
+    <div class="carte-tete"><h2><i data-lucide="x"></i> Refuser l'annulation</h2></div>
+    <div class="champ"><label for="reponse">Réponse (facultatif)</label><input type="text" name="reponse" id="reponse" placeholder="Ex. : le client a bien payé, on garde la vente"></div>
+    <button class="btn" type="submit">Refuser : la vente reste valable</button>
+  </form>
+</div>
+{% endif %}
+{% elif vente.reponse_annulation and vente.statut == 'validee' %}
+<div class="msg msg-info"><i data-lucide="info"></i><span>Une demande d'annulation de {{ vente.annulation_demandee_par|nom:"?" }} a été refusée : « {{ vente.reponse_annulation }} »</span></div>
+{% endif %}
 {% if vente.statut == 'annulee' %}
 <div class="msg msg-error"><i data-lucide="ban"></i><span><strong>Vente annulée</strong> le {{ vente.date_annulation|date:"d/m/Y H:i" }}{% if vente.annulee_par %} par {{ vente.annulee_par }}{% endif %} — « {{ vente.motif_annulation }} ». Les produits sont revenus en stock.</span></div>
 {% endif %}
@@ -35,7 +64,7 @@
         <td class="num">{{ l.quantite }}</td><td class="num">{{ l.prix_applique|espace }}</td><td class="num fort">{{ l.sous_total|espace }}</td>
         <td>{% if l.a_livrer and not l.livre %}
             <span class="badge b-livrer">À livrer plus tard</span>
-            {% if vente.statut != 'annulee' %}<form method="post" action="{% url 'ligne_vente_livrer' l.pk %}" style="display:inline">{% csrf_token %}
+            {% if vente.statut == 'validee' %}<form method="post" action="{% url 'ligne_vente_livrer' l.pk %}" style="display:inline">{% csrf_token %}
               <button class="btn btn-petit" type="submit"><i data-lucide="check"></i> Remis au client</button></form>{% endif %}
           {% elif l.a_livrer and l.livre %}<span class="badge b-ok">Remis le {{ l.date_livraison|date:"d/m" }}</span>
           {% else %}<span class="muted">À la vente</span>{% endif %}</td></tr>
@@ -46,7 +75,7 @@
   </div>
 
   <div>
-    {% if vente.statut != 'annulee' and vente.reste_a_payer %}
+    {% if vente.statut == 'validee' and vente.reste_a_payer %}
     <div class="carte" style="margin-bottom:16px">
       <div class="carte-tete"><h2><i data-lucide="hand-coins"></i> Encaisser</h2></div>
       <form method="post" action="{% url 'vente_encaisser' vente.pk %}">{% csrf_token %}
@@ -78,10 +107,20 @@
       </table>
     </div>
 
-    {% if vente.statut != 'annulee' %}
+    {% if vente.statut == 'validee' and not est_super_admin %}
+    <div class="carte">
+      <div class="carte-tete"><h2><i data-lucide="ban"></i> Demander l'annulation</h2></div>
+      <p class="muted" style="margin-top:0">Le super admin lit la raison et valide. En attendant, la vente ne compte plus dans les totaux.</p>
+      <form method="post" action="{% url 'vente_demander_annulation' vente.pk %}" onsubmit="return confirm('Demander l\'annulation de {{ vente.numero }} ?')">{% csrf_token %}
+        <div class="champ"><label for="motif-demande">Raison (obligatoire)</label><textarea name="motif" id="motif-demande" rows="2" required placeholder="Ex. : erreur de saisie, le client a rapporté les produits…"></textarea></div>
+        <button class="btn btn-danger" type="submit"><i data-lucide="send"></i> Envoyer la demande</button>
+      </form>
+    </div>
+    {% endif %}
+    {% if vente.statut == 'validee' and est_super_admin %}
     <div class="carte">
       <div class="carte-tete"><h2><i data-lucide="ban"></i> Annuler la vente</h2></div>
-      <p class="muted" style="margin-top:0">Les produits reviennent en stock. Les super admins sont prévenus par email.</p>
+      <p class="muted" style="margin-top:0">Les produits reviennent en stock. Les adresses de notification sont prévenues par email.</p>
       <form method="post" action="{% url 'vente_annuler' vente.pk %}" onsubmit="return confirm('Annuler la vente {{ vente.numero }} ?')">{% csrf_token %}
         <div class="champ"><label for="motif">Raison (obligatoire)</label><textarea name="motif" id="motif" rows="2" required placeholder="Ex. : erreur de saisie, client a rapporté les produits…"></textarea></div>
         <button class="btn btn-danger" type="submit"><i data-lucide="x"></i> Annuler la vente</button>

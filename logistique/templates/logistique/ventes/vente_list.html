@@ -17,6 +17,10 @@
   <a class="btn" href="{% url 'export_ventes_excel' %}?{{ query }}"><i data-lucide="file-spreadsheet"></i> Excel</a>
 </div>
 
+{% if est_super_admin and nb_annulations %}
+<div class="msg msg-error"><i data-lucide="hourglass"></i><span><strong>{{ nb_annulations }} demande{{ nb_annulations|pluralize }} d'annulation</strong> à valider.
+  <a href="?mode=all&statut=demande_annulation">Les voir</a></span></div>
+{% endif %}
 <div class="grille g-4">
   <div class="carte kpi"><div class="ic vert"><i data-lucide="receipt"></i></div><div><div class="lbl">Ventes</div><div class="val">{{ resume.nb }}</div><div class="det">validées</div></div></div>
   <div class="carte kpi"><div class="ic bleu"><i data-lucide="shopping-bag"></i></div><div><div class="lbl">Vendu</div><div class="val">{{ resume.vendu|espace }} <small>F</small></div><div class="det">total TTC</div></div></div>
@@ -34,6 +38,7 @@
       <option value="avance" {% if f.paiement == 'avance' %}selected{% endif %}>Avance</option>
       <option value="a_encaisser" {% if f.paiement == 'a_encaisser' %}selected{% endif %}>À encaisser</option></select>
     <select name="statut"><option value="">Statut : validées</option>
+      <option value="demande_annulation" {% if f.statut == 'demande_annulation' %}selected{% endif %}>Annulations demandées</option>
       <option value="annulee" {% if f.statut == 'annulee' %}selected{% endif %}>Annulées</option></select>
     <select name="livraison"><option value="">Livraison : toutes</option>
       <option value="1" {% if f.livraison == '1' %}selected{% endif %}>Avec livraison</option>
@@ -49,15 +54,15 @@
   <div class="table-wrap"><table>
     <tr><th>N°</th><th>Date</th><th>Client</th><th>Articles</th><th class="num">Total</th><th class="num">Reste</th><th>Paiement</th><th></th></tr>
     {% for v in ventes %}
-    <tr {% if v.statut == 'annulee' %}style="opacity:.55"{% endif %}>
-      <td class="fort"><a href="{% url 'vente_detail' v.pk %}">{{ v.numero }}</a></td>
+    <tr {% if v.statut != 'validee' %}style="opacity:.6"{% endif %}>
+      <td class="fort"><a href="{% url 'vente_detail' v.pk %}">{{ v.numero }}</a>{% if est_super_admin and v.nb_modifs %} <a href="{% url 'vente_historique' v.pk %}" class="badge b-avance" title="Voir qui a modifié">modifiée ×{{ v.nb_modifs }}</a>{% endif %}</td>
       <td>{{ v.date_vente|date:"d/m/Y H:i" }}</td>
       <td>{{ v.nom_client_display }}{% if v.client_telephone %}<div class="muted" style="font-size:12px">{{ v.client_telephone }}</div>{% endif %}</td>
       <td style="font-size:12.5px;max-width:320px">{% for l in v.lignes_affichage %}{{ l.nom }} ×{{ l.quantite }}{% if not forloop.last %}, {% endif %}{% endfor %}
         {% if v.a_articles_en_attente %}<span class="badge b-livrer">à livrer</span>{% endif %}{% if v.avec_livraison %} 🚚{% endif %}</td>
       <td class="num fort">{{ v.total_ttc|espace }}</td>
       <td class="num {% if v.reste_a_payer %}rouge-txt{% endif %}">{% if v.reste_a_payer %}{{ v.reste_a_payer|espace }}{% else %}—{% endif %}</td>
-      <td>{% if v.statut == 'annulee' %}<span class="badge b-annulee">Annulée</span>{% else %}<span class="badge b-{{ v.statut_paiement }}">{{ v.get_statut_paiement_display }}</span>{% endif %}</td>
+      <td>{% if v.statut == 'annulee' %}<span class="badge b-annulee">Annulée</span>{% elif v.statut == 'demande_annulation' %}<span class="badge b-demande_annulation">Annulation demandée</span>{% else %}<span class="badge b-{{ v.statut_paiement }}">{{ v.get_statut_paiement_display }}</span>{% endif %}</td>
       <td class="num" style="white-space:nowrap"><a href="{% url 'vente_facture' v.pk %}" title="Facture"><i data-lucide="file-text"></i></a>
         <a href="{% url 'vente_ticket' v.pk %}" target="_blank" title="Ticket"><i data-lucide="receipt"></i></a></td>
     </tr>

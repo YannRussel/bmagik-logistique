@@ -17,6 +17,7 @@ def role(request):
         "est_controleur_general": r == CONTROLEUR_GENERAL,
         "est_sous_controleur": r == CONTROLEUR,
         "peut_gerer": r in (SUPER_ADMIN, MAGASINIER),
+        "est_vendeur": r == "vendeur",
         "avec_controleurs": avec_controleurs(),
     }
     demandes = DemandeAppro.objects.filter(statut=DemandeAppro.EN_ATTENTE)
@@ -28,6 +29,9 @@ def role(request):
             demandes = demandes.filter(site__controleur=request.user)
             stocks = stocks.filter(site__controleur=request.user)
         ctx["nb_alertes_site"] = sum(1 for ss in stocks.select_related("produit") if ss.statut != "ok")
+    if r == SUPER_ADMIN:
+        from .models import Vente
+        ctx["nb_annulations"] = Vente.objects.filter(statut=Vente.EN_ANNULATION).count()
     ctx["nb_en_attente"] = attente.count()
     ctx["nb_signalements"] = sigs.count()
     ctx["nb_demandes"] = demandes.count()

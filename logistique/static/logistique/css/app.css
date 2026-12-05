@@ -465,3 +465,4 @@ body, .carte, .btn, input, select, textarea { transition: background-color .2s, 
 .choix-sites-liste select { flex: 1 1 260px; min-width: 0; max-width: 460px; font-weight: 600; }
 .choix-sites-liste input[type=search] { flex: 1 1 200px; min-width: 0; max-width: 300px; }
 .choix-sites-liste .muted { font-size: 12.5px; }
+.role-vendeur { background: var(--orange-100); color: var(--orange); }

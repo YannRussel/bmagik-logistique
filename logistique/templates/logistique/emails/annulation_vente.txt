@@ -1,10 +1,15 @@
-{% load relota %}La vente {{ vente.numero }} a été annulée.
+{% load relota %}{{ titre }} — vente {{ vente.numero }}
 
 Client : {{ vente.nom_client_display }}
 Date de la vente : {{ vente.date_vente|date:"d/m/Y H:i" }}
 Montant : {{ vente.total_ttc|fcfa }}
-Annulée par : {{ vente.annulee_par|default:"—" }}, le {{ vente.date_annulation|date:"d/m/Y H:i" }}
-Raison : {{ vente.motif_annulation }}
-
-Les produits ont été remis en stock.
-{{ lien }}
+{% if vente.annulation_demandee_par %}Demandée par : {{ vente.annulation_demandee_par.get_full_name|default:vente.annulation_demandee_par.username }}, le {{ vente.annulation_demandee_le|date:"d/m/Y H:i" }}
+{% endif %}Raison : {{ vente.motif_annulation }}
+{% if evenement == "demande" %}
+La vente est retirée des totaux en attendant votre décision. Le super admin doit valider ou refuser :
+{% elif evenement == "validee" %}
+Annulée par {{ vente.annulee_par|default:"—" }} le {{ vente.date_annulation|date:"d/m/Y H:i" }}. Les produits ont été remis en stock.
+{% else %}
+Réponse : {{ vente.reponse_annulation }}
+La vente reste valable et revient dans les totaux.
+{% endif %}{{ lien }}

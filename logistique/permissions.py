@@ -10,6 +10,8 @@ SUPER_ADMIN = Profil.SUPER_ADMIN
 MAGASINIER = Profil.MAGASINIER
 CONTROLEUR = Profil.CONTROLEUR
 GESTION = (SUPER_ADMIN, MAGASINIER)
+VENDEUR = Profil.VENDEUR
+VENTES = (SUPER_ADMIN, MAGASINIER, VENDEUR)  # peuvent vendre à la caisse
 
 
 def role_de(user):
@@ -65,7 +67,7 @@ def roles_disponibles():
     from .models import Profil
     if avec_controleurs():
         return Profil.ROLES
-    return [(c, n) for c, n in Profil.ROLES if c in GESTION]
+    return [(c, n) for c, n in Profil.ROLES if c in VENTES]
 
 
 def pages_controleurs(vue):

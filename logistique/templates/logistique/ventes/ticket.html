@@ -1,33 +1,318 @@
-{% load relota static %}<!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ticket {{ vente.numero }}</title>
+{% load static relota %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ticket {{ vente.numero }} — {{ entreprise.nom }}</title>
 <style>
-  @page { size: 80mm auto; margin: 3mm; }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: #eef0f6; font-family: "DejaVu Sans Mono", "Courier New", monospace; color: #000; }
-  .actions { display: flex; gap: 8px; justify-content: center; padding: 14px; flex-wrap: wrap; font-family: "Plus Jakarta Sans", system-ui, sans-serif; }
-  .actions a, .actions button { border: 1px solid #c9cfe0; background: #fff; color: #1d2340; padding: 9px 14px; border-radius: 10px; font: inherit; font-weight: 600; cursor: pointer; text-decoration: none; }
-  .actions .primaire { background: #5a44c8; color: #fff; border-color: #5a44c8; }
-  .ticket { width: 74mm; margin: 0 auto 14px; background: #fff; padding: 4mm 3mm; font-size: 11px; line-height: 1.35; }
-  .centre { text-align: center; }
-  .gras { font-weight: bold; }
-  .sep { border-top: 1px dashed #000; margin: 6px 0; }
-  table { width: 100%; border-collapse: collapse; }
-  td { vertical-align: top; padding: 1px 0; }
-  .d { text-align: right; white-space: nowrap; }
-  .total td { font-size: 13px; font-weight: bold; padding-top: 3px; }
-  .exemplaire { font-size: 10px; text-align: center; border: 1px solid #000; padding: 1px; margin-bottom: 5px; }
-  .coupe { page-break-after: always; }
-  @media print { body { background: #fff; } .actions { display: none; } .ticket { margin: 0; width: auto; } }
-</style></head>
+/* ── Reset ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 14px;
+  color: #000;
+  background: #ccc;
+}
+
+/* ── Mise en page thermique 50mm ── */
+.page {
+  width: 48mm;
+  margin: 0 auto;
+  background: #fff;
+  padding: 4mm 2mm 4mm 4mm;
+}
+
+.ticket { width: 100%; }
+
+/* Titre */
+.ticket-title {
+  text-align: center;
+  font-size: 19px;
+  font-weight: 900;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  margin-bottom: 2mm;
+}
+.ticket-subtitle {
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: .04em;
+  margin-bottom: 2mm;
+}
+
+.dash-line {
+  border-top: 2px dashed #000;
+  margin: 2.5mm 0;
+}
+.dash-line.thick { border-top-width: 2.5px; }
+
+/* Infos champ:valeur, une par ligne */
+.field-row {
+  font-size: 12.5px;
+  line-height: 2;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.field-row .fk { }
+.field-row .fv { font-weight: 700; }
+
+/* Bloc articles */
+.item {
+  margin-top: 2.5mm;
+  font-size: 12.5px;
+}
+.item .item-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.item .item-badge {
+  font-size: 10.5px;
+  font-style: italic;
+}
+
+/* Ligne à pointillés "Cost....................34.50" */
+.leader {
+  display: flex;
+  align-items: baseline;
+  font-size: 12.5px;
+  margin-top: 1mm;
+}
+.leader .ll {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.leader .lf {
+  flex: 1;
+  border-bottom: 1.5px dotted #000;
+  margin: 0 1.5px;
+  height: 0.9em;
+}
+.leader .lv {
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-weight: 700;
+}
+
+/* Total : libellé à gauche, montant à droite, jamais sur deux lignes */
+.total-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2mm;
+  font-size: 16px;
+  font-weight: 900;
+  margin-top: 1.5mm;
+  white-space: nowrap;
+}
+.total-row span:last-child { text-align: right; }
+.leader.small { font-size: 12px; }
+
+.ticket-footer {
+  text-align: center;
+  font-size: 11px;
+  margin-top: 3mm;
+  line-height: 1.8;
+}
+
+/* ── Impression ── */
+@media print {
+  body { background: #fff; }
+  .page { margin: 0; padding: 4mm 2mm 4mm 4mm; }
+  .no-print { display: none !important; }
+  /* Marge gauche non nulle : décale tout le contenu vers la droite pour
+     compenser un rouleau/tête mal centré qui coupe le bord gauche.
+     Si le test d'auto-impression de l'imprimante montre que le
+     décalage est physique (pas logiciel), ajuste ce 2mm (essaie
+     3mm, 4mm...) jusqu'à ce que rien ne soit coupé. */
+  @page { size: 50mm auto; margin: 0 0 0 2mm; }
+}
+
+/* Boutons à l'écran (masqués à l'impression) */
+.actions-bar {
+  width: 50mm;
+  margin: 10px auto 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  font-family: Arial, sans-serif;
+}
+.actions-bar .btn {
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  border: none;
+  font-family: inherit;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.btn-print  { background: #5a44c8; color: #fff; }
+.btn-back   { background: #fff; color: #374151; border: 1px solid #d1d5db; }
+</style>
+</head>
 <body>
-<div class="actions">
-  <button class="primaire" onclick="window.print()">🖨️ Imprimer</button>
-  <a href="{% url 'vente_facture' vente.pk %}">📄 Facture</a>
-  <a href="{% url 'vente_detail' vente.pk %}">Détail de la vente</a>
-  <a href="{% url 'caisse' %}">➕ Nouvelle vente</a>
+
+<div class="actions-bar no-print">
+  <a href="{% url 'vente_detail' vente.pk %}" class="btn btn-back" title="Détail de la vente">🧾</a>
+  <a href="{% url 'caisse' %}" class="btn btn-back" title="Nouvelle vente">🛒</a>
+  <a href="{% url 'vente_list' %}?mode=jour" class="btn btn-back" title="Ventes du jour">📅</a>
+  <button onclick="imprimerTicket()" class="btn btn-print">🖨 Imprimer</button>
 </div>
-{% include "logistique/ventes/_ticket_contenu.html" with exemplaire="EXEMPLAIRE CLIENT" coupe=True %}
-{% include "logistique/ventes/_ticket_contenu.html" with exemplaire="EXEMPLAIRE MAGASIN" coupe=False resume=True %}
-{% if imprimer %}<script>window.addEventListener('load', () => setTimeout(() => window.print(), 300));</script>{% endif %}
-</body></html>
+<div class="page">
+
+  <div class="ticket">
+
+    <div class="ticket-title">{{ entreprise.nom }}</div>
+
+    <div class="dash-line thick"></div>
+
+    <div class="field-row"><span class="fk">Vente : </span><span class="fv">{{ vente.numero }}</span></div>
+    {% if entreprise.telephone %}<div class="field-row"><span class="fk">Tél : </span><span class="fv">{{ entreprise.telephone }}</span></div>{% endif %}
+    <div class="field-row"><span class="fk">{{ vente.date_vente|date:"d/m/Y  H:i" }}</span></div>
+    {% if entreprise.adresse %}<div class="field-row" style="white-space:normal;">{{ entreprise.adresse }}</div>{% endif %}
+    {% if vente.statut == 'annulee' %}<div class="field-row" style="text-align:center;font-weight:900">*** VENTE ANNULÉE ***</div>{% endif %}
+
+    {% if vente.client_nom or vente.client %}
+    <div class="dash-line"></div>
+    <div class="field-row"><span class="fk">Client : </span><span class="fv">{{ vente.nom_client_display }}</span></div>
+    {% if vente.client_telephone %}<div class="field-row"><span class="fk">Tél : </span><span class="fv">{{ vente.client_telephone }}</span></div>{% endif %}
+    {% if vente.client_adresse %}<div class="field-row" style="white-space:normal;"><span class="fk">Adresse : </span>{{ vente.client_adresse }}</div>{% endif %}
+    {% endif %}
+
+    <div class="dash-line thick"></div>
+
+    <!-- Articles -->
+    {% for ligne in lignes_affichage %}
+    <div class="item">
+      <div class="item-name">{{ forloop.counter }}.{{ ligne.nom }}{% if ligne.est_kit %} <span class="item-badge">(kit promo)</span>{% elif ligne.reduction_activee %} <span class="item-badge">(promo)</span>{% endif %}</div>
+      <div class="leader">
+        <span class="ll">{{ ligne.quantite }} x {% if ligne.est_kit %}—{% else %}{{ ligne.prix_applique|floatformat:0 }}{% endif %}</span>
+        <span class="lf"></span>
+        <span class="lv">{{ ligne.sous_total|floatformat:0 }}</span>
+      </div>
+    </div>
+    {% endfor %}
+
+    <div class="dash-line thick"></div>
+
+    {% if vente.avec_livraison %}
+    {# Livraison : payée par le client, remise au livreur — hors journal des ventes #}
+    <div class="leader">
+      <span class="ll">Articles</span>
+      <span class="lf"></span>
+      <span class="lv">{{ vente.total_ttc|floatformat:0 }}</span>
+    </div>
+    <div class="leader">
+      <span class="ll">Livraison</span>
+      <span class="lf"></span>
+      <span class="lv">{{ vente.frais_livraison|floatformat:0 }}</span>
+    </div>
+    {% if vente.adresse_livraison %}<div class="field-row" style="white-space:normal;line-height:1.4;font-size:11px;margin-top:1mm;">{{ vente.adresse_livraison }}</div>{% endif %}
+    <div class="dash-line"></div>
+    {% endif %}
+
+    <div class="total-row">
+      <span>TOTAL</span>
+      <span>{{ vente.montant_client|floatformat:0 }}</span>
+    </div>
+
+    {% if vente.statut_paiement != 'paye' %}
+    <div class="leader small">
+      <span class="ll">{% if vente.statut_paiement == 'avance' %}Versé{% else %}Non payé{% endif %}</span>
+      <span class="lf"></span>
+      <span class="lv">{% if vente.statut_paiement == 'avance' %}{{ vente.montant_avance|floatformat:0 }}{% else %}0{% endif %}</span>
+    </div>
+    <div class="leader">
+      <span class="ll"><b>À encaisser</b></span>
+      <span class="lf"></span>
+      <span class="lv">{{ vente.reste_client|floatformat:0 }}</span>
+    </div>
+    {% endif %}
+
+    <div class="field-row" style="text-align:right;font-size:10.5px;line-height:1.6;">Montants en FCFA</div>
+
+    <div class="dash-line thick"></div>
+
+    {% if vente.note %}
+    <div class="field-row" style="white-space:normal;font-style:italic;">Note : {{ vente.note }}</div>
+    {% endif %}
+
+    <div class="ticket-footer">
+      Merci pour votre confiance !<br>
+      Ref : {{ vente.numero }}
+    </div>
+
+  </div>
+
+</div>
+
+<!-- ── Version texte brut pour impression thermique 58mm (32 caractères/ligne) ── -->
+<!-- Non affichée, non exécutée : juste un conteneur de texte lu par le JS -->
+<script id="ticket-thermal-text" type="text/plain">
+================================
+{{ entreprise.nom|center:32 }}
+{% if entreprise.adresse %}{{ entreprise.adresse }}
+{% endif %}{% if entreprise.telephone %}Tel : {{ entreprise.telephone }}
+{% endif %}================================
+Vente {{ vente.numero }}
+{{ vente.date_vente|date:"d/m/Y H:i" }}
+{% if vente.client_nom or vente.client %}Client : {{ vente.nom_client_display|truncatechars:23 }}
+{% endif %}--------------------------------
+{% for ligne in lignes_affichage %}{{ ligne.nom|truncatechars:20 }}
+  {{ ligne.quantite }} x {% if ligne.est_kit %}--{% else %}{{ ligne.prix_applique|floatformat:0 }}{% endif %} = {{ ligne.sous_total|floatformat:0 }}
+{% endfor %}--------------------------------
+{% if vente.avec_livraison %}Articles    : {{ vente.total_ttc|floatformat:0 }} FCFA
+Livraison   : {{ vente.frais_livraison|floatformat:0 }} FCFA
+{% endif %}TOTAL       : {{ vente.montant_client|floatformat:0 }} FCFA
+{% if vente.statut_paiement != 'paye' %}{% if vente.statut_paiement == 'avance' %}VERSE       : {{ vente.montant_avance|floatformat:0 }} FCFA
+{% else %}NON PAYE
+{% endif %}A ENCAISSER : {{ vente.reste_client|floatformat:0 }} FCFA{% endif %}
+================================
+Merci pour votre confiance !
+Ref: {{ vente.numero }}
+
+
+</script>
+
+<script>
+function imprimerTicket() {
+  if (window.AndroidPrinter) {
+    // Dans l'app Android -> impression thermique via USB/Bluetooth
+    const texte = document.getElementById('ticket-thermal-text').textContent;
+    window.AndroidPrinter.printTicket(texte);
+  } else {
+    // Navigateur classique -> impression via @page 50mm
+    window.print();
+  }
+}
+
+// Imprimer automatiquement si paramètre ?autoprint=1 (ou ?print=1), puis
+// repartir directement sur une nouvelle vente pour ne pas laisser le
+// ticket affiché à l'écran après l'impression.
+const params = new URLSearchParams(window.location.search);
+if (params.get('autoprint') === '1' || params.get('print') === '1') {
+  let redirected = false;
+  function retourNouvelleVente() {
+    if (redirected) return;
+    redirected = true;
+    window.location.href = "{% url 'caisse' %}";
+  }
+  window.addEventListener('load', () => {
+    imprimerTicket();
+  });
+  // Cas navigateur classique : la boîte de dialogue d'impression se ferme.
+  window.addEventListener('afterprint', retourNouvelleVente);
+  // Filet de sécurité : sur l'app Android (pas de boîte de dialogue système,
+  // donc pas d'évènement afterprint) ou si le navigateur ne déclenche pas
+  // l'évènement, on repart quand même après quelques secondes.
+  setTimeout(retourNouvelleVente, 4000);
+}
+</script>
+</body>
+</html>

@@ -828,7 +828,7 @@ class SansControleursTests(TestCase):
     def test_roles_proposes(self):
         from .forms import UtilisateurForm
         f = UtilisateurForm()
-        self.assertEqual([c for c, _ in f.fields["role"].choices], [Profil.SUPER_ADMIN, Profil.MAGASINIER])
+        self.assertEqual([c for c, _ in f.fields["role"].choices], [Profil.SUPER_ADMIN, Profil.MAGASINIER, Profil.VENDEUR])
         self.assertNotIn("sites", f.fields)
 
 
@@ -857,7 +857,7 @@ class VentesTests(TestCase):
         from .models import Vente
         r = self._vendre()
         v = Vente.objects.get()
-        self.assertRedirects(r, reverse("vente_ticket", args=[v.pk]) + "?imprimer=1", fetch_redirect_response=False)
+        self.assertRedirects(r, reverse("vente_ticket", args=[v.pk]) + "?autoprint=1", fetch_redirect_response=False)
         self.assertEqual(v.total, 3 * 5500 + 5 * 1000)   # promo appliquée sur le savon
         self.assertEqual(v.statut_paiement, Vente.PAYE)
         self.assertEqual(v.encaissements.get().montant, v.total_ttc)
@@ -889,6 +889,8 @@ class VentesTests(TestCase):
         r = self.client.post(reverse("vente_annuler", args=[v.pk]), {"motif": ""})
         v.refresh_from_db()
         self.assertEqual(v.statut, Vente.VALIDEE)  # raison obligatoire
+        from django.contrib.auth.models import User
+        self.client.force_login(User.objects.create_superuser("chef", "c@x.cg", "x"))  # l'annulation : super admin
         self.client.post(reverse("vente_annuler", args=[v.pk]), {"motif": "Erreur de saisie"})
         v.refresh_from_db(); self.savon.refresh_from_db(); self.gants.refresh_from_db()
         self.assertEqual(v.statut, Vente.ANNULEE)
@@ -968,3 +970,134 @@ class PrixSortieTests(TestCase):
         self.assertEqual((l1.prix_unitaire, p1.prix_vente, p1.stock), (6500, 6500, 6))
         s.refresh_from_db()
         self.assertEqual(s.valeur_envoyee, 4 * 6500 + 2 * 2500)
+
+
+class VendeurEtModificationTests(TestCase):
+    """Vendeur : caisse, export, modification. Chaque modification est tracée pour le super admin."""
+
+    def setUp(self):
+        from django.contrib.auth.models import User
+        self.vendeur = User.objects.create_user("awa", password="x", first_name="Awa", last_name="Moukala")
+        Profil.objects.create(user=self.vendeur, role=Profil.VENDEUR)
+        self.admin = User.objects.create_superuser("chef", "c@x.cg", "x")
+        self.a = Produit.objects.create(nom="DNO Fraise", prix_vente=6500)
+        self.b = Produit.objects.create(nom="SP Mangue", prix_vente=2500)
+        entree_stock(self.a, 20, self.admin); entree_stock(self.b, 20, self.admin)
+
+    def _post_caisse(self, lignes, **extra):
+        data = {"produit_id": [p.pk for p, q, pu in lignes], "quantite": [str(q) for p, q, pu in lignes],
+                "prix_unitaire": [str(pu) for p, q, pu in lignes], "promo_activee": ["0"] * len(lignes),
+                "kit_id": [""] * len(lignes), "kit_groupe": [""] * len(lignes), "a_livrer": ["0"] * len(lignes),
+                "client_nom": "Mme Okemba"}
+        data.update(extra)
+        return self.client.post(reverse("caisse"), data)
+
+    def test_vendeur_vend_modifie_et_admin_voit_l_historique(self):
+        from .models import Vente, VersionVente
+        self.client.force_login(self.vendeur)
+        self.assertRedirects(self.client.get(reverse("dashboard")), reverse("caisse"))
+        self.assertEqual(self.client.get(reverse("journal_ventes")).status_code, 200)
+        for nom in ("produit_list", "sortie_list", "suivi_clients", "kit_list"):
+            self.assertNotEqual(self.client.get(reverse(nom)).status_code, 200, nom)
+        self.assertEqual(self.client.get(reverse("export_ventes_excel")).status_code, 200)
+        self._post_caisse([(self.a, 2, 6500)], action="vente", statut_paiement="paye")
+        v = Vente.objects.get()
+        self.assertEqual(self.client.get(reverse("caisse") + f"?vente={v.pk}").status_code, 200)
+        # le client rend 1 DNO et prend 3 SP Mangue
+        r = self._post_caisse([(self.a, 1, 6500), (self.b, 3, 2500)], action="modifier", vente_id=v.pk,
+                              motif="Le client a échangé un bidon")
+        self.assertRedirects(r, reverse("vente_detail", args=[v.pk]))
+        v.refresh_from_db(); self.a.refresh_from_db(); self.b.refresh_from_db()
+        self.assertEqual((self.a.stock, self.b.stock), (19, 17))
+        self.assertEqual(v.total, 6500 + 7500)
+        self.assertEqual(v.statut_paiement, Vente.AVANCE)   # 13 000 déjà payés sur 14 000
+        self.assertEqual(v.reste_a_payer, 1000)
+        version = VersionVente.objects.get()
+        self.assertEqual((version.modifie_par, version.avant["total"], version.apres["total"]), (self.vendeur, 13000, 14000))
+        # le vendeur ne voit pas l'historique ni l'annulation
+        self.assertNotContains(self.client.get(reverse("vente_detail", args=[v.pk])), "Historique")
+        self.assertNotEqual(self.client.get(reverse("vente_historique", args=[v.pk])).status_code, 200)
+        self.client.post(reverse("vente_annuler", args=[v.pk]), {"motif": "x"})
+        v.refresh_from_db()
+        self.assertEqual(v.statut, Vente.VALIDEE)   # le vendeur ne peut pas annuler directement
+        # le super admin voit qui a modifié et la comparaison
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(reverse("vente_detail", args=[v.pk])), "Awa Moukala")
+        page = self.client.get(reverse("vente_historique", args=[v.pk]))
+        self.assertContains(page, "Le client a échangé un bidon")
+        self.assertContains(page, "ajouté")
+        # annuler après modification remet exactement le stock de départ
+        self.client.post(reverse("vente_annuler", args=[v.pk]), {"motif": "test"})
+        self.a.refresh_from_db(); self.b.refresh_from_db()
+        self.assertEqual((self.a.stock, self.b.stock), (20, 20))
+
+    def test_role_vendeur_propose(self):
+        from .forms import UtilisateurForm
+        self.assertIn(Profil.VENDEUR, [c for c, _ in UtilisateurForm().fields["role"].choices])
+
+
+
+class DemandeAnnulationTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth.models import User
+        from .models import AdresseNotification
+        self.vendeur = User.objects.create_user("awa", password="x", first_name="Awa", email="awa@bmagik.cg")
+        Profil.objects.create(user=self.vendeur, role=Profil.VENDEUR)
+        self.admin = User.objects.create_superuser("chef", "chef@bmagik.cg", "x")
+        for i in range(4):
+            AdresseNotification.objects.create(email=f"notif{i}@bmagik.cg")
+        self.p = Produit.objects.create(nom="DNO Fraise", prix_vente=6500)
+        entree_stock(self.p, 10, self.admin)
+
+    def _vente(self):
+        from .ventes_services import creer_vente
+        return creer_vente([{"produit": self.p, "quantite": 2, "prix_unitaire": 6500}], self.vendeur, client_nom="X")
+
+    def test_demande_validee(self):
+        from django.core import mail
+        from .models import Vente
+        v = self._vente()
+        self.client.force_login(self.vendeur)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse("vente_demander_annulation", args=[v.pk]), {"motif": "Erreur de client"})
+        v.refresh_from_db(); self.p.refresh_from_db()
+        self.assertEqual((v.statut, self.p.stock), (Vente.EN_ANNULATION, 8))   # stock pas encore remis
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(set(mail.outbox[0].to), {f"notif{i}@bmagik.cg" for i in range(4)} | {"chef@bmagik.cg"})
+        # hors des totaux pendant la demande
+        page = self.client.get(reverse("vente_list") + "?mode=jour")
+        self.assertEqual(page.context["resume"]["nb"], 0)
+        self.assertEqual(page.context["resume"]["encaisse"], 0)
+        self.assertEqual(self.client.get(reverse("caisse")).context["jour"]["vendu"], 0)
+        # le super admin lit la raison et valide
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get(reverse("vente_detail", args=[v.pk])), "Erreur de client")
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse("vente_annuler", args=[v.pk]))
+        v.refresh_from_db(); self.p.refresh_from_db()
+        self.assertEqual((v.statut, self.p.stock, v.motif_annulation), (Vente.ANNULEE, 10, "Erreur de client"))
+        self.assertIn("awa@bmagik.cg", mail.outbox[-1].to)
+        self.assertIn("Vente annulée", mail.outbox[-1].subject)
+
+    def test_demande_refusee(self):
+        from .models import Vente
+        v = self._vente()
+        self.client.force_login(self.vendeur)
+        self.client.post(reverse("vente_demander_annulation", args=[v.pk]), {"motif": "Doublon"})
+        self.client.post(reverse("vente_refuser_annulation", args=[v.pk]), {"reponse": "non"})  # vendeur : interdit
+        v.refresh_from_db()
+        self.assertEqual(v.statut, Vente.EN_ANNULATION)
+        self.client.force_login(self.admin)
+        self.client.post(reverse("vente_refuser_annulation", args=[v.pk]), {"reponse": "Le client a payé"})
+        v.refresh_from_db(); self.p.refresh_from_db()
+        self.assertEqual((v.statut, self.p.stock), (Vente.VALIDEE, 8))
+        self.assertEqual(self.client.get(reverse("vente_list") + "?mode=jour").context["resume"]["nb"], 1)
+
+    def test_page_adresses(self):
+        from .models import AdresseNotification
+        self.client.force_login(self.admin)
+        self.client.post(reverse("adresses_notification"), {"email": ["compta@bmagik.cg", "pas-un-email"], "nom": ["Compta", ""]})
+        self.assertTrue(AdresseNotification.objects.filter(email="compta@bmagik.cg").exists())
+        self.assertEqual(AdresseNotification.objects.count(), 5)
+        self.client.force_login(self.vendeur)
+        self.assertNotEqual(self.client.get(reverse("adresses_notification")).status_code, 200)

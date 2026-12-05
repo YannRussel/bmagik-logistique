@@ -1,0 +1,43 @@
+{% extends "logistique/base.html" %}{% load relota %}
+{% block title %}Historique {{ vente.numero }}{% endblock %}
+{% block icone %}history{% endblock %}
+{% block h1 %}Historique de la vente {{ vente.numero }}{% endblock %}
+{% block sous_titre %}Qui a modifié la vente, quand, pourquoi — et ce qui a changé (visible seulement par le super admin){% endblock %}
+{% block content %}
+<div class="barre-actions">
+  <a class="btn" href="{% url 'vente_detail' vente.pk %}">← Retour à la vente</a>
+</div>
+{% for c in comparaisons %}
+<div class="carte" style="margin-bottom:16px">
+  <div class="carte-tete"><h2><i data-lucide="pencil"></i> Modification n° {{ c.version.numero }}</h2>
+    <span class="muted droite">{{ c.version.date|date:"d/m/Y à H:i" }}</span></div>
+  <p style="margin-top:0">Par <strong>{{ c.version.modifie_par_nom|default:"?" }}</strong>{% if c.version.modifie_par and c.version.modifie_par.profil %} <span class="role-chip role-{{ c.version.modifie_par.profil.role }}">{{ c.version.modifie_par.profil.get_role_display }}</span>{% endif %}
+    — raison : {% if c.version.motif %}« {{ c.version.motif }} »{% else %}<span class="muted">non indiquée</span>{% endif %}</p>
+
+  <div class="grille g-2" style="margin-bottom:0">
+    <div class="table-wrap"><table>
+      <tr><th>Produit</th><th class="num">Avant</th><th class="num">Après</th></tr>
+      {% for l in c.lignes %}
+      <tr {% if l.etat == 'retire' %}style="background:var(--rouge-100)"{% elif l.etat == 'ajoute' %}style="background:var(--ok-100)"{% elif l.etat == 'modifie' %}style="background:var(--orange-100)"{% endif %}>
+        <td class="fort">{{ l.produit }}{% if l.etat == 'retire' %} <span class="badge b-non_paye">retiré</span>{% elif l.etat == 'ajoute' %} <span class="badge b-paye">ajouté</span>{% elif l.etat == 'modifie' %} <span class="badge b-avance">modifié</span>{% endif %}</td>
+        <td class="num">{% if l.avant %}{{ l.avant.quantite }} × {{ l.avant.prix|espace }}<div class="muted" style="font-size:12px">{{ l.avant.sous_total|espace }} F</div>{% else %}—{% endif %}</td>
+        <td class="num">{% if l.apres %}{{ l.apres.quantite }} × {{ l.apres.prix|espace }}<div class="muted" style="font-size:12px">{{ l.apres.sous_total|espace }} F</div>{% else %}—{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table></div>
+    <div class="table-wrap"><table>
+      <tr><th></th><th>Avant</th><th>Après</th></tr>
+      {% for ch in c.champs %}
+      <tr {% if ch.change %}style="background:var(--orange-100)"{% endif %}>
+        <td class="muted">{{ ch.libelle }}</td>
+        <td>{% if ch.avant is None or ch.avant == "" %}—{% elif ch.libelle == "Total" or ch.libelle == "Encaissé" or ch.libelle == "Reste à payer" or ch.libelle == "Livraison" %}{{ ch.avant|espace }} F{% else %}{{ ch.avant }}{% endif %}</td>
+        <td class="{% if ch.change %}fort{% endif %}">{% if ch.apres is None or ch.apres == "" %}—{% elif ch.libelle == "Total" or ch.libelle == "Encaissé" or ch.libelle == "Reste à payer" or ch.libelle == "Livraison" %}{{ ch.apres|espace }} F{% else %}{{ ch.apres }}{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table></div>
+  </div>
+</div>
+{% empty %}
+<div class="carte vide">Cette vente n'a jamais été modifiée.</div>
+{% endfor %}
+{% endblock %}

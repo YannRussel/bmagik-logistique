@@ -26,9 +26,11 @@ class Profil(models.Model):
     MAGASINIER = "magasinier"
     CONTROLEUR_GENERAL = "controleur_general"
     CONTROLEUR = "controleur"
+    VENDEUR = "vendeur"
     ROLES = [
         (SUPER_ADMIN, "Super administrateur"),
         (MAGASINIER, "Magasinier"),
+        (VENDEUR, "Vendeur (caisse uniquement)"),
         (CONTROLEUR_GENERAL, "Contrôleur général (tous les clients)"),
         (CONTROLEUR, "Sous-contrôleur (clients attribués)"),
     ]
@@ -719,8 +721,9 @@ class _Taxes:
 
 class Vente(_Taxes, models.Model):
     VALIDEE = "validee"
+    EN_ANNULATION = "demande_annulation"
     ANNULEE = "annulee"
-    STATUTS = [(VALIDEE, "Validée"), (ANNULEE, "Annulée")]
+    STATUTS = [(VALIDEE, "Validée"), (EN_ANNULATION, "Annulation demandée"), (ANNULEE, "Annulée")]
     PAYE, NON_PAYE, AVANCE = "paye", "non_paye", "avance"
     STATUTS_PAIEMENT = [(PAYE, "Payé"), (NON_PAYE, "Non payé"), (AVANCE, "Avance")]
 
@@ -747,6 +750,11 @@ class Vente(_Taxes, models.Model):
     motif_annulation = models.TextField(blank=True)
     date_annulation = models.DateTimeField(null=True, blank=True)
     annulee_par = models.CharField(max_length=150, blank=True)
+    # Demande d'annulation (vendeur / magasinier) à valider par le super admin
+    annulation_demandee_par = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
+                                                related_name="annulations_demandees")
+    annulation_demandee_le = models.DateTimeField(null=True, blank=True)
+    reponse_annulation = models.TextField("Réponse du super admin", blank=True)
 
     class Meta:
         ordering = ["-date_vente"]
@@ -956,3 +964,47 @@ class LigneProforma(models.Model):
     @property
     def prix_modifie(self):
         return not self.kit_groupe and self.prix_unitaire != self.prix_catalogue
+
+
+
+class VersionVente(models.Model):
+    """
+    Trace de chaque modification d'une vente : qui, quand, pourquoi, et la vente avant / après.
+    Visible uniquement par le super admin.
+    """
+
+    vente = models.ForeignKey(Vente, on_delete=models.CASCADE, related_name="versions")
+    numero = models.PositiveIntegerField("Modification n°")
+    date = models.DateTimeField(default=timezone.now)
+    modifie_par = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name="ventes_modifiees")
+    modifie_par_nom = models.CharField(max_length=150, blank=True)
+    motif = models.TextField("Raison de la modification", blank=True)
+    avant = models.JSONField("Vente avant la modification")
+    apres = models.JSONField("Vente après la modification")
+
+    class Meta:
+        ordering = ["vente", "numero"]
+        unique_together = ("vente", "numero")
+        verbose_name = "Modification de vente"
+        verbose_name_plural = "Modifications de ventes"
+
+    def __str__(self):
+        return f"{self.vente.numero} — modification {self.numero}"
+
+
+
+class AdresseNotification(models.Model):
+    """Adresses email prévenues des événements importants (annulations de ventes…), réglées par le super admin."""
+
+    email = models.EmailField("Adresse email", unique=True)
+    nom = models.CharField("Nom / fonction", max_length=100, blank=True)
+    active = models.BooleanField("Active", default=True)
+
+    class Meta:
+        ordering = ["email"]
+        verbose_name = "Adresse de notification"
+        verbose_name_plural = "Adresses de notification"
+
+    def __str__(self):
+        return self.email

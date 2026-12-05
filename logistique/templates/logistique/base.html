@@ -6,8 +6,8 @@
   <title>{% block title %}Bmagik{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'logistique/css/app.css' %}?v=20261204b">
-  <link rel="stylesheet" href="{% static 'logistique/css/ventes.css' %}?v=20261204b">
+  <link rel="stylesheet" href="{% static 'logistique/css/app.css' %}?v=20261204c">
+  <link rel="stylesheet" href="{% static 'logistique/css/ventes.css' %}?v=20261204c">
   <script>try { if (localStorage.getItem('menu-replie') === '1' && window.innerWidth > 900) document.documentElement.classList.add('menu-replie'); } catch (e) {}</script>
   <style>
     /* Menu de gauche repliable aussi sur ordinateur : le contenu prend toute la largeur */
@@ -47,7 +47,8 @@
       {% if peut_gerer %}
         <a href="{% url 'dashboard' %}" class="{% if page == 'dashboard' %}actif{% endif %}"><i data-lucide="home"></i> Tableau de bord</a>
         <a href="{% url 'caisse' %}" class="{% if page == 'caisse' %}actif{% endif %}"><i data-lucide="shopping-cart"></i> Caisse</a>
-        <a href="{% url 'vente_list' %}" class="{% if page == 'ventes' or page == 'journal_ventes' or page == 'proformas' or page == 'suivi_clients' or page == 'kits' %}actif{% endif %}"><i data-lucide="receipt"></i> Ventes &amp; factures</a>
+        <a href="{% url 'vente_list' %}" class="{% if page == 'ventes' or page == 'journal_ventes' or page == 'proformas' or page == 'suivi_clients' or page == 'kits' %}actif{% endif %}"><i data-lucide="receipt"></i> Ventes &amp; factures
+          {% if nb_annulations %}<span class="pastille rouge" title="Demandes d'annulation à valider">{{ nb_annulations }}</span>{% endif %}</a>
         <a href="{% url 'produit_list' %}" class="{% if page == 'stocks' %}actif{% endif %}"><i data-lucide="boxes"></i> Stocks</a>
         <a href="{% url 'entree_list' %}" class="{% if page == 'entrees' %}actif{% endif %}"><i data-lucide="package-plus"></i> Entrées fournisseurs</a>
         <a href="{% url 'fournisseur_list' %}" class="{% if page == 'fournisseurs' %}actif{% endif %}"><i data-lucide="building"></i> Fournisseurs</a>
@@ -66,7 +67,12 @@
         {% if est_super_admin %}
           <a href="{% url 'rapport' %}" class="{% if page == 'rapports' %}actif{% endif %}"><i data-lucide="bar-chart-3"></i> Coût par client</a>
           <a href="{% url 'user_list' %}" class="{% if page == 'utilisateurs' %}actif{% endif %}"><i data-lucide="users"></i> Utilisateurs &amp; rôles</a>
+          <a href="{% url 'adresses_notification' %}" class="{% if page == 'notif_emails' %}actif{% endif %}"><i data-lucide="mail"></i> Emails de notification</a>
         {% endif %}
+      {% elif est_vendeur %}
+        <a href="{% url 'caisse' %}" class="{% if page == 'caisse' %}actif{% endif %}"><i data-lucide="shopping-cart"></i> Caisse</a>
+        <a href="{% url 'vente_list' %}" class="{% if page == 'ventes' or page == 'proformas' %}actif{% endif %}"><i data-lucide="receipt"></i> Ventes &amp; factures</a>
+        <a href="{% url 'journal_ventes' %}" class="{% if page == 'journal_ventes' %}actif{% endif %}"><i data-lucide="book-open"></i> Journal des ventes</a>
       {% elif est_controleur and avec_controleurs %}
         <a href="{% url 'reception_list' %}" class="{% if page == 'receptions' %}actif{% endif %}"><i data-lucide="clipboard-check"></i> Mes réceptions
           {% if nb_en_attente %}<span class="pastille">{{ nb_en_attente }}</span>{% endif %}</a>

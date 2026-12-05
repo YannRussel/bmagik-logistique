@@ -9,7 +9,9 @@
   <div class="carte"><span class="role-chip role-super_admin">Super administrateur</span>
     <p class="muted" style="margin:10px 0 0">Voit et gère tout : stocks, clients, prix, coût par client, utilisateurs.</p></div>
   <div class="carte"><span class="role-chip role-magasinier">Magasinier</span>
-    <p class="muted" style="margin:10px 0 0">Gère le magasin : entrées, sorties vers les clients, confirme les livraisons, seuils{% if avec_controleurs %}, traite les signalements{% endif %}. Ne voit pas les montants.</p></div>
+    <p class="muted" style="margin:10px 0 0">Gère le magasin : entrées, sorties vers les clients, confirme les livraisons, seuils{% if avec_controleurs %}, traite les signalements{% endif %}. Peut aussi vendre à la caisse.</p></div>
+  <div class="carte"><span class="role-chip role-vendeur">Vendeur</span>
+    <p class="muted" style="margin:10px 0 0">Caisse uniquement : vend, imprime tickets et factures, voit le journal des ventes et les montants, exporte les ventes, modifie une vente (chaque modification est enregistrée avec son nom, visible par le super admin).</p></div>
 </div>
 <div class="grille g-2">
   {% if avec_controleurs %}<div class="carte"><span class="role-chip role-controleur_general">Contrôleur général</span>

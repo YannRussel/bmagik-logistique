@@ -87,13 +87,28 @@ def envoyer_email_signalement(signalement_id):
         logger.exception("Échec de l'envoi de l'email de signalement %s", signalement_id)
 
 
-def envoyer_email_annulation_vente(vente_id):
-    """Prévient les super admins qu'une vente a été annulée, avec la raison."""
+def emails_notification():
+    """Adresses réglées par le super admin (Utilisateurs & rôles → Emails de notification) + les super admins."""
+    from .models import AdresseNotification
+    return set(AdresseNotification.objects.filter(active=True).values_list("email", flat=True)) | _emails_super_admins()
+
+
+def envoyer_email_annulation_vente(vente_id, evenement="validee"):
+    """
+    evenement : « demande » (un vendeur demande l'annulation, à valider), « validee » (vente annulée),
+    « refusee » (la vente reste valable). Envoyé à toutes les adresses de notification.
+    """
     from .models import Vente
     try:
-        vente = Vente.objects.prefetch_related("lignes__produit").get(pk=vente_id)
+        vente = Vente.objects.select_related("annulation_demandee_par").prefetch_related("lignes__produit").get(pk=vente_id)
         lien = settings.SITE_URL.rstrip("/") + reverse("vente_detail", args=[vente.pk])
-        sujet = f"[Bmagik] Vente annulée — {vente.numero} ({vente.nom_client_display})"
-        _envoyer(sujet, {"vente": vente, "lien": lien}, _emails_super_admins(), modele="annulation_vente")
+        titres = {"demande": "Demande d'annulation à valider", "validee": "Vente annulée", "refusee": "Annulation refusée"}
+        sujet = f"[Bmagik] {titres[evenement]} — {vente.numero} ({vente.nom_client_display})"
+        dest = emails_notification()
+        demandeur = vente.annulation_demandee_par
+        if evenement != "demande" and demandeur and demandeur.email:
+            dest.add(demandeur.email)
+        _envoyer(sujet, {"vente": vente, "lien": lien, "evenement": evenement, "titre": titres[evenement]},
+                 dest, modele="annulation_vente")
     except Exception:
         logger.exception("Échec de l'envoi de l'email d'annulation de la vente %s", vente_id)

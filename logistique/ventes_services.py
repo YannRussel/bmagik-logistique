@@ -10,11 +10,12 @@ Même logique que le système de vente INHPE :
 """
 from decimal import Decimal, InvalidOperation
 
-from django.db import transaction
+from django.db import models, transaction
 from django.utils import timezone
 
 from . import notifications as notif
-from .models import (EncaissementVente, LigneProforma, LigneVente, MouvementStock, Produit, Proforma, Site, Vente)
+from .models import (EncaissementVente, LigneProforma, LigneVente, MouvementStock, Produit, Proforma, Site, Vente,
+                     VersionVente)
 
 
 class VenteError(Exception):
@@ -74,19 +75,117 @@ def creer_vente(lignes, user, client=None, client_nom="", client_telephone="", c
         adresse_livraison=adresse_livraison if avec_livraison else "",
         taux_tva=taux(taux_tva), taux_ca=taux(taux_ca),
     )
+    _creer_lignes(vente, lignes, user)
+    appliquer_paiement(vente, statut_paiement, montant_avance)
+    return vente
+
+
+def _creer_lignes(vente, lignes, user, deja_livres=None):
+    """Crée les lignes de la vente et sort les produits du stock du magasin."""
+    deja_livres = deja_livres or {}
     for l in lignes:
         produit, qte = l["produit"], l["quantite"]
         promo = bool(l.get("promo_activee")) and produit.a_reduction and not l.get("kit_groupe")
+        a_livrer = bool(l.get("a_livrer"))
+        livre_le = deja_livres.get(produit.pk) if a_livrer else None
         LigneVente.objects.create(
             vente=vente, produit=produit, quantite=qte, prix_unitaire=l["prix_unitaire"],
-            prix_reduit=produit.prix_reduit if promo else None, reduction_activee=promo,
+            prix_reduit=(l.get("prix_reduit") or produit.prix_reduit) if promo else None, reduction_activee=promo,
             kit=l.get("kit"), kit_groupe=l.get("kit_groupe", ""),
-            kit_nom_snapshot=l["kit"].nom if l.get("kit") else "", a_livrer=bool(l.get("a_livrer")),
+            kit_nom_snapshot=(l["kit"].nom if l.get("kit") else l.get("kit_nom", "")), a_livrer=a_livrer,
+            livre=livre_le is not None, date_livraison=livre_le,
         )
-        note_mvt = f"{vente.numero}" + (" (à livrer plus tard)" if l.get("a_livrer") else "")
+        note_mvt = f"{vente.numero}" + (" (à livrer plus tard)" if a_livrer else "")
         _sortir_du_stock(produit, qte, vente, user, note_mvt)
-    appliquer_paiement(vente, statut_paiement, montant_avance)
-    return vente
+
+
+def _remettre_en_stock(vente, user, note):
+    """Remet au magasin ce que la vente a retiré au total (sorties moins remises déjà faites)."""
+    net = {}
+    for m in vente.mouvements.filter(type__in=[MouvementStock.VENTE, MouvementStock.ANNULATION_VENTE]):
+        net[m.produit_id] = net.get(m.produit_id, 0) + m.quantite
+    for pid, q in net.items():
+        if q >= 0:
+            continue
+        p = Produit.objects.select_for_update().get(pk=pid)
+        p.stock += -q
+        p.save(update_fields=["stock"])
+        MouvementStock.objects.create(produit=p, type=MouvementStock.ANNULATION_VENTE, quantite=-q, stock_apres=p.stock,
+                                      utilisateur=user, vente=vente, note=note)
+
+
+def photo_vente(vente):
+    """État complet d'une vente, pour l'historique des modifications."""
+    vente = Vente.objects.prefetch_related("lignes__produit", "encaissements").get(pk=vente.pk)
+    return {
+        "date_vente": timezone.localtime(vente.date_vente).strftime("%d/%m/%Y %H:%M"),
+        "client": vente.nom_client_display, "client_telephone": vente.client_telephone,
+        "client_adresse": vente.client_adresse, "note": vente.note,
+        "avec_livraison": vente.avec_livraison, "frais_livraison": float(vente.montant_livraison),
+        "adresse_livraison": vente.adresse_livraison,
+        "taux_tva": float(vente.taux_tva), "taux_ca": float(vente.taux_ca),
+        "total": float(vente.total), "tva": float(vente.montant_tva), "ca": float(vente.montant_ca),
+        "total_ttc": float(vente.total_ttc), "encaisse": float(vente.montant_encaisse),
+        "reste": float(vente.reste_a_payer), "paiement": vente.get_statut_paiement_display(),
+        "lignes": [{
+            "produit_id": l.produit_id, "produit": l.produit.nom, "reference": l.produit.reference,
+            "quantite": l.quantite, "prix": float(l.prix_applique), "sous_total": float(l.sous_total),
+            "promo": l.reduction_activee, "kit": l.kit_nom_snapshot, "a_livrer": l.a_livrer,
+        } for l in vente.lignes.all()],
+    }
+
+
+@transaction.atomic
+def modifier_vente(vente, lignes, user, motif="", client=None, client_nom="", client_telephone="",
+                   client_adresse="", note="", date=None, avec_livraison=False, frais_livraison=0,
+                   adresse_livraison="", taux_tva=0, taux_ca=0):
+    """
+    Remplace le contenu d'une vente : le stock est corrigé (anciens produits remis, nouveaux sortis),
+    l'argent déjà encaissé est gardé et le statut de paiement recalculé.
+    L'ancienne et la nouvelle version sont gardées dans VersionVente avec le nom de la personne.
+    """
+    vente = Vente.objects.select_for_update().get(pk=vente.pk)
+    if vente.statut != Vente.VALIDEE:
+        raise VenteError("Une vente annulée ou en demande d'annulation ne peut pas être modifiée.")
+    if not lignes:
+        raise VenteError("Le panier est vide : une vente doit garder au moins un produit.")
+    verifier_prix(lignes)
+    avant = photo_vente(vente)
+
+    _remettre_en_stock(vente, user, f"Modification {vente.numero} : anciens produits remis en stock")
+    deja_livres = {l.produit_id: l.date_livraison for l in vente.lignes.filter(a_livrer=True, livre=True)}
+    vente.lignes.all().delete()
+
+    vente.client, vente.client_nom = client, client_nom
+    vente.client_telephone, vente.client_adresse = client_telephone, client_adresse
+    vente.note = note
+    if date:
+        vente.date_vente = date
+    vente.avec_livraison = avec_livraison
+    vente.frais_livraison = Decimal(frais_livraison or 0) if avec_livraison else 0
+    vente.adresse_livraison = adresse_livraison if avec_livraison else ""
+    vente.taux_tva, vente.taux_ca = taux(taux_tva), taux(taux_ca)
+    vente.save()
+    _creer_lignes(vente, lignes, user, deja_livres)
+
+    # Paiement : on garde l'argent déjà reçu, le statut suit le nouveau total
+    recu = sum((e.montant for e in vente.encaissements.all()), Decimal("0"))
+    total = vente.total_ttc
+    if recu >= total:
+        vente.statut_paiement, vente.montant_avance = Vente.PAYE, total
+    elif recu > 0:
+        vente.statut_paiement, vente.montant_avance = Vente.AVANCE, recu
+    else:
+        vente.statut_paiement, vente.montant_avance = Vente.NON_PAYE, Decimal("0")
+    vente.save(update_fields=["statut_paiement", "montant_avance"])
+
+    numero = (vente.versions.aggregate(m=models.Max("numero"))["m"] or 0) + 1
+    VersionVente.objects.create(
+        vente=vente, numero=numero, modifie_par=user, motif=(motif or "").strip(),
+        modifie_par_nom=((user.get_full_name() or user.get_username()) if user else "")[:150],
+        avant=avant, apres=photo_vente(vente),
+    )
+    return vente, max(recu - total, Decimal("0"))  # trop-perçu éventuel à rendre au client
 
 
 def appliquer_paiement(vente, statut, avance=0):
@@ -110,8 +209,8 @@ def appliquer_paiement(vente, statut, avance=0):
 @transaction.atomic
 def encaisser(vente, montant):
     vente = Vente.objects.select_for_update().get(pk=vente.pk)
-    if vente.statut == Vente.ANNULEE:
-        raise VenteError("Vente annulée : aucun encaissement possible.")
+    if vente.statut != Vente.VALIDEE:
+        raise VenteError("Vente annulée ou en demande d'annulation : aucun encaissement possible.")
     montant = decimal_ou(montant)
     if montant <= 0:
         raise VenteError("Montant invalide.")
@@ -123,21 +222,49 @@ def encaisser(vente, montant):
 
 
 @transaction.atomic
-def annuler_vente(vente, user, motif):
-    """Remet en stock ce que la vente avait réellement retiré du magasin."""
+def demander_annulation(vente, user, motif):
+    """
+    Vendeur / magasinier : demande d'annulation avec sa raison. La vente sort tout de suite des totaux
+    (seules les ventes « Validée » comptent) ; le stock ne bouge qu'à la validation par le super admin.
+    """
+    vente = Vente.objects.select_for_update().get(pk=vente.pk)
+    if vente.statut != Vente.VALIDEE:
+        raise VenteError("Cette vente est déjà annulée ou a déjà une demande d'annulation en cours.")
+    motif = (motif or "").strip()
+    if not motif:
+        raise VenteError("Indiquez la raison de la demande d'annulation.")
+    vente.statut = Vente.EN_ANNULATION
+    vente.motif_annulation = motif
+    vente.annulation_demandee_par = user
+    vente.annulation_demandee_le = timezone.now()
+    vente.reponse_annulation = ""
+    vente.save(update_fields=["statut", "motif_annulation", "annulation_demandee_par", "annulation_demandee_le",
+                              "reponse_annulation"])
+    return vente
+
+
+@transaction.atomic
+def refuser_annulation(vente, user, reponse=""):
+    """Super admin : la vente redevient « Validée » et revient dans les totaux."""
+    vente = Vente.objects.select_for_update().get(pk=vente.pk)
+    if vente.statut != Vente.EN_ANNULATION:
+        raise VenteError("Il n'y a pas de demande d'annulation en cours pour cette vente.")
+    vente.statut = Vente.VALIDEE
+    vente.reponse_annulation = (reponse or "").strip() or "Annulation refusée."
+    vente.save(update_fields=["statut", "reponse_annulation"])
+    return vente
+
+
+@transaction.atomic
+def annuler_vente(vente, user, motif=""):
+    """Super admin : annule (ou valide une demande d'annulation). Remet en stock ce que la vente avait retiré."""
     vente = Vente.objects.select_for_update().get(pk=vente.pk)
     if vente.statut == Vente.ANNULEE:
         raise VenteError("Cette vente est déjà annulée.")
-    motif = (motif or "").strip()
+    motif = (motif or "").strip() or vente.motif_annulation  # validation d'une demande : on garde sa raison
     if not motif:
         raise VenteError("Indiquez la raison de l'annulation.")
-    for m in vente.mouvements.filter(type=MouvementStock.VENTE).select_related("produit"):
-        p = Produit.objects.select_for_update().get(pk=m.produit_id)
-        p.stock += -m.quantite
-        p.save(update_fields=["stock"])
-        MouvementStock.objects.create(produit=p, type=MouvementStock.ANNULATION_VENTE, quantite=-m.quantite,
-                                      stock_apres=p.stock, utilisateur=user, vente=vente,
-                                      note=f"Annulation {vente.numero}")
+    _remettre_en_stock(vente, user, f"Annulation {vente.numero}")
     vente.statut = Vente.ANNULEE
     vente.motif_annulation = motif
     vente.date_annulation = timezone.now()

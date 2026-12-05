@@ -94,3 +94,4 @@
   .main { margin: 0 !important; padding: 0 !important; }
   .doc-facture { box-shadow: none; padding: 0; max-width: none; }
 }
+.b-demande_annulation { background: var(--rouge-100); color: var(--rouge); }

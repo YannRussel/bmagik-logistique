@@ -1,0 +1,35 @@
+{% extends "logistique/base.html" %}
+{% block title %}Emails de notification{% endblock %}
+{% block icone %}mail{% endblock %}
+{% block h1 %}Emails de notification{% endblock %}
+{% block sous_titre %}Ces adresses reçoivent les demandes d'annulation de ventes, les annulations validées et les refus{% endblock %}
+{% block content %}
+{% if nb_actives < 4 %}<div class="msg msg-warning"><i data-lucide="mail-warning"></i><span>{{ nb_actives }} adresse{{ nb_actives|pluralize }} active{{ nb_actives|pluralize }} : ajoutez-en au moins 4.</span></div>{% endif %}
+<div class="grille g-main">
+  <div class="carte">
+    <div class="carte-tete"><h2><i data-lucide="mail"></i> Adresses</h2></div>
+    <div class="table-wrap"><table>
+      <tr><th>Adresse</th><th>Nom / fonction</th><th>État</th><th></th></tr>
+      {% for a in adresses %}
+      <tr {% if not a.active %}style="opacity:.55"{% endif %}><td class="fort">{{ a.email }}</td><td>{{ a.nom|default:"—" }}</td>
+        <td>{% if a.active %}<span class="badge b-paye">reçoit</span>{% else %}<span class="badge b-annulee">en pause</span>{% endif %}</td>
+        <td class="num" style="white-space:nowrap"><form method="post" style="display:inline">{% csrf_token %}<button class="btn btn-petit" name="basculer" value="{{ a.pk }}">{% if a.active %}Mettre en pause{% else %}Réactiver{% endif %}</button></form>
+          <form method="post" style="display:inline" onsubmit="return confirm('Retirer {{ a.email }} ?')">{% csrf_token %}<button class="btn btn-petit btn-danger" name="supprimer" value="{{ a.pk }}"><i data-lucide="trash-2"></i></button></form></td></tr>
+      {% empty %}<tr><td colspan="4" class="vide">Aucune adresse pour l'instant.</td></tr>{% endfor %}
+    </table></div>
+    <form method="post" style="margin-top:14px">{% csrf_token %}
+      <div class="sous-lbl" style="margin-bottom:8px">Ajouter des adresses</div>
+      {% for i in lignes_vides %}
+      <div class="grille g-2" style="margin-bottom:8px"><input type="email" name="email" placeholder="adresse@exemple.com"><input type="text" name="nom" placeholder="Nom ou fonction (facultatif)"></div>
+      {% endfor %}
+      <button class="btn btn-primaire" type="submit"><i data-lucide="plus"></i> Ajouter</button>
+    </form>
+  </div>
+  <div class="carte">
+    <div class="carte-tete"><h2><i data-lucide="shield"></i> Toujours prévenus</h2></div>
+    <p class="muted" style="margin-top:0">Les super admins reçoivent aussi ces emails, avec l'adresse de leur compte :</p>
+    <ul>{% for e in super_admins %}<li>{{ e }}</li>{% empty %}<li class="muted">Aucun super admin n'a d'email sur son compte.</li>{% endfor %}</ul>
+    <p class="muted">La personne qui a demandé l'annulation reçoit aussi la réponse, si son compte a un email.</p>
+  </div>
+</div>
+{% endblock %}

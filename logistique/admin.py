@@ -191,3 +191,11 @@ class LigneKitInline(admin.TabularInline):
 class KitAdmin(admin.ModelAdmin):
     list_display = ("nom", "prix_kit", "est_actif")
     inlines = [LigneKitInline]
+
+
+from .models import AdresseNotification  # noqa: E402
+
+
+@admin.register(AdresseNotification)
+class AdresseNotificationAdmin(admin.ModelAdmin):
+    list_display = ("email", "nom", "active")

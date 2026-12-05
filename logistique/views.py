@@ -138,6 +138,8 @@ def dashboard(request):
     role = role_de(request.user)
     if role in CONTROLEURS:
         return redirect("reception_list")
+    if role == Profil.VENDEUR:
+        return redirect("caisse")
     if role is None:
         return render(request, "logistique/sans_role.html")
 

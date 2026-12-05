@@ -3,6 +3,6 @@
   <a class="onglet {% if page == 'ventes' %}actif{% endif %}" href="{% url 'vente_list' %}">Ventes</a>
   <a class="onglet {% if page == 'journal_ventes' %}actif{% endif %}" href="{% url 'journal_ventes' %}">Journal</a>
   <a class="onglet {% if page == 'proformas' %}actif{% endif %}" href="{% url 'proforma_list' %}">Proformas</a>
-  <a class="onglet {% if page == 'suivi_clients' %}actif{% endif %}" href="{% url 'suivi_clients' %}">Suivi clients</a>
-  <a class="onglet {% if page == 'kits' %}actif{% endif %}" href="{% url 'kit_list' %}">Kits promo</a>
+  {% if peut_gerer %}<a class="onglet {% if page == 'suivi_clients' %}actif{% endif %}" href="{% url 'suivi_clients' %}">Suivi clients</a>
+  <a class="onglet {% if page == 'kits' %}actif{% endif %}" href="{% url 'kit_list' %}">Kits promo</a>{% endif %}
 </div>

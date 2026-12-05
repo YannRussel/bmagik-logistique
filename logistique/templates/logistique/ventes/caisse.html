@@ -1,17 +1,22 @@
 {% extends "logistique/base.html" %}{% load relota %}
 {% block title %}Caisse{% endblock %}
 {% block icone %}shopping-cart{% endblock %}
-{% block h1 %}{% if proforma %}Modifier la proforma {{ proforma.numero }}{% else %}Caisse — nouvelle vente{% endif %}{% endblock %}
-{% block sous_titre %}{% if proforma %}Ajustez le panier puis enregistrez : la proforma ne touche pas au stock{% else %}Scannez ou cherchez un produit, puis validez la vente ou faites une proforma{% endif %}{% endblock %}
+{% block h1 %}{% if vente_modif %}Modifier la vente {{ vente_modif.numero }}{% elif proforma %}Modifier la proforma {{ proforma.numero }}{% else %}Caisse — nouvelle vente{% endif %}{% endblock %}
+{% block sous_titre %}{% if vente_modif %}Changez les produits, quantités, prix ou le client puis enregistrez : le stock est corrigé tout seul{% elif proforma %}Ajustez le panier puis enregistrez : la proforma ne touche pas au stock{% else %}Scannez ou cherchez un produit, puis validez la vente ou faites une proforma{% endif %}{% endblock %}
 
 {% block content %}
+{% if vente_modif %}
+<div class="msg msg-warning"><i data-lucide="pencil"></i><span>Modification de la vente <strong>{{ vente_modif.numero }}</strong> du {{ vente_modif.date_vente|date:"d/m/Y H:i" }}.
+  Votre nom et l'ancienne version sont enregistrés. <a href="{% url 'vente_detail' vente_modif.pk %}">Abandonner la modification</a></span></div>
+{% endif %}
 {% if proforma %}
 <div class="msg msg-info"><i data-lucide="file-pen-line"></i><span>Modification de la proforma <strong>{{ proforma.numero }}</strong>.
   <a href="{% url 'proforma_detail' proforma.pk %}">Annuler la modification</a></span></div>
 {% endif %}
 
 <form method="post" id="form-vente" autocomplete="off">{% csrf_token %}
-<input type="hidden" name="action" id="action" value="{% if proforma %}proforma{% else %}vente{% endif %}">
+<input type="hidden" name="action" id="action" value="{% if vente_modif %}modifier{% elif proforma %}proforma{% else %}vente{% endif %}">
+<input type="hidden" name="vente_id" value="{{ vente_modif.pk|default:'' }}">
 <input type="hidden" name="proforma_id" value="{{ proforma.pk|default:'' }}">
 <div id="champs-lignes"></div>
 
@@ -51,8 +56,8 @@
       <div class="panier-lignes" id="panier"><div class="vide">Aucun produit sélectionné.</div></div>
       <div class="panier-total"><span>Total</span><strong id="total">0 FCFA</strong></div>
       <button type="button" class="btn btn-primaire btn-grand" id="continuer" disabled>
-        {% if proforma %}<i data-lucide="file-text"></i> Enregistrer la proforma →{% else %}Continuer →{% endif %}</button>
-      <p class="muted" style="text-align:center;font-size:12px;margin:8px 0 0">{% if proforma %}La proforma ne touche pas au stock.{% else %}Vente ou proforma : vous choisissez à l'étape suivante.{% endif %}</p>
+        {% if vente_modif %}<i data-lucide="save"></i> Enregistrer la modification →{% elif proforma %}<i data-lucide="file-text"></i> Enregistrer la proforma →{% else %}Continuer →{% endif %}</button>
+      <p class="muted" style="text-align:center;font-size:12px;margin:8px 0 0">{% if vente_modif %}Le stock sera corrigé selon les changements.{% elif proforma %}La proforma ne touche pas au stock.{% else %}Vente ou proforma : vous choisissez à l'étape suivante.{% endif %}</p>
     </div>
 
     <div class="carte" style="margin-top:16px">
@@ -81,7 +86,7 @@
     <div class="fenetre-tete"><h2 id="titre-fenetre">Finaliser la vente</h2>
       <button type="button" class="lien-icone" id="fermer" aria-label="Fermer"><i data-lucide="x"></i></button></div>
     <div class="fenetre-corps">
-      {% if not proforma %}
+      {% if not proforma and not vente_modif %}
       <div class="segments" id="seg-mode">
         <button type="button" data-v="vente" class="actif"><i data-lucide="receipt"></i> Vente</button>
         <button type="button" data-v="proforma"><i data-lucide="file-text"></i> Proforma</button>
@@ -96,6 +101,15 @@
         <div class="champ" style="margin:0"><label for="taux_ca">Taux C.A (%) — sur la TVA</label><input type="number" name="taux_ca" id="taux_ca" min="0" max="100" step="0.01" value="0"></div>
       </div>
 
+      {% if vente_modif %}
+      <div class="msg msg-info" style="margin:0"><i data-lucide="wallet"></i><span>Déjà encaissé : <strong>{{ vente_modif.montant_encaisse|espace }} FCFA</strong>.
+        Le paiement sera recalculé avec le nouveau total ; le reste s'encaisse sur la fiche de la vente.</span></div>
+      <div class="champ" style="margin:0"><label for="motif">Raison de la modification</label>
+        <textarea name="motif" id="motif" rows="2" placeholder="Ex. : le client a rendu 2 bidons, erreur de prix…"></textarea></div>
+      <div class="champ" style="margin:0"><label for="date_vente">Date de la vente</label>
+        <input type="datetime-local" name="date_vente" id="date_vente" value="{{ vente_modif.date_vente|date:'Y-m-d\TH:i' }}"></div>
+      <div id="zone-vente" class="cachee"></div>
+      {% else %}
       <div id="zone-vente" style="display:flex;flex-direction:column;gap:10px">
         <div class="sous-lbl">Paiement</div>
         <input type="hidden" name="statut_paiement" id="statut_paiement" value="paye">
@@ -112,6 +126,7 @@
           <a href="#" id="modifier-date">modifier la date</a></div>
         <input type="datetime-local" name="date_vente" id="date_vente" value="{% now 'Y-m-d\TH:i' %}" class="cachee">
       </div>
+      {% endif %}
 
       <div id="zone-validite" class="cachee">
         <div class="champ" style="margin:0"><label for="valide_jusqu_au">Proforma valable jusqu'au (facultatif)</label>
@@ -160,7 +175,8 @@
 
   // panier : clé -> {cle, produitId, nom, unite, prix, prixCatalogue, prixReduit, aReduction, qte, promo, kitId, kitGroupe, kitNom, aLivrer}
   const panier = new Map();
-  let prixEnEdition = null, mode = PF ? 'proforma' : 'vente';
+  const MODIF = !!(PF && PF.modification);
+  let prixEnEdition = null, mode = MODIF ? 'modifier' : PF ? 'proforma' : 'vente';
 
   function toast(msg, alerte) {
     const t = $('toast'); t.textContent = msg; t.classList.toggle('alerte', !!alerte); t.classList.add('visible');
@@ -261,7 +277,8 @@
       champs.insertAdjacentHTML('beforeend', `<input type="hidden" name="produit_id" value="${l.produitId}"><input type="hidden" name="quantite" value="${l.qte}">
         <input type="hidden" name="promo_activee" value="${l.promo ? 1 : 0}"><input type="hidden" name="prix_unitaire" value="${l.prix}">
         <input type="hidden" name="kit_id" value="${l.kitId}"><input type="hidden" name="kit_groupe" value="${l.kitGroupe}">
-        <input type="hidden" name="a_livrer" value="${l.aLivrer ? 1 : 0}">`);
+        <input type="hidden" name="a_livrer" value="${l.aLivrer ? 1 : 0}"><input type="hidden" name="prix_reduit" value="${l.promo && l.prixReduit != null ? l.prixReduit : ''}">
+        <input type="hidden" name="kit_nom" value="${echap(l.kitNom)}">`);
       return `<div class="ligne-panier${l.aLivrer ? ' differe' : ''}">
         <div class="haut"><div><div class="nom">${echap(l.nom)}${l.kitNom ? `<span class="tag-kit">🎁 ${echap(l.kitNom)}</span>` : ''}</div>${pu}</div>
           <div class="fort" style="white-space:nowrap">${fmt(pa * l.qte)}</div></div>
@@ -362,10 +379,18 @@
     if (liv > 0) morceaux.push(`Articles ${fmt(t.ttc)} + livraison ${fmt(liv)} (pour le livreur)`);
     $('detail-taxes').style.display = morceaux.length ? 'block' : 'none';
     $('detail-taxes').textContent = morceaux.join(' · ');
+    if (!$('montant_avance')) return;
     const avance = parseFloat($('montant_avance').value) || 0;
     $('reste').textContent = avance > 0 ? `Reste à encaisser : ${fmt(Math.max(t.ttc - avance, 0) + liv)}${liv > 0 ? ' (livraison comprise)' : ''}` : '';
   }
   function choisirMode(m) {
+    if (MODIF) {
+      $('titre-fenetre').textContent = `Modifier la vente ${PF.numero}`;
+      $('lbl-total').textContent = 'Nouveau total';
+      $('valider').textContent = '💾 Enregistrer la modification';
+      $('zone-validite').classList.add('cachee');
+      return;
+    }
     mode = m;
     const pf = m === 'proforma';
     $('action').value = m;
@@ -393,18 +418,18 @@
   document.querySelectorAll('#seg-mode button').forEach(b => b.onclick = () => choisirMode(b.dataset.v));
   document.querySelectorAll('#seg-paiement button').forEach(b => b.onclick = () => choisirPaiement(b.dataset.v));
   $('btn-taxes').onclick = () => { $('zone-taxes').classList.remove('cachee'); $('btn-taxes').classList.add('cachee'); $('taux_tva').focus(); };
-  ['taux_tva', 'taux_ca', 'frais_livraison', 'montant_avance'].forEach(id => $(id).addEventListener('input', majTotaux));
+  ['taux_tva', 'taux_ca', 'frais_livraison', 'montant_avance'].forEach(id => $(id) && $(id).addEventListener('input', majTotaux));
   $('avec_livraison').onchange = () => { $('zone-livraison').classList.toggle('cachee', !$('avec_livraison').checked); $('zone-livraison').style.display = $('avec_livraison').checked ? 'flex' : ''; majTotaux(); };
-  $('modifier-date').onclick = e => { e.preventDefault(); $('ligne-date').classList.add('cachee'); $('date_vente').classList.remove('cachee'); $('date_vente').focus(); };
+  if ($('modifier-date')) $('modifier-date').onclick = e => { e.preventDefault(); $('ligne-date').classList.add('cachee'); $('date_vente').classList.remove('cachee'); $('date_vente').focus(); };
   $('form-vente').addEventListener('submit', e => {
     if (!panier.size) { e.preventDefault(); return; }
-    if (mode === 'vente' && $('statut_paiement').value === 'avance' && !(parseFloat($('montant_avance').value) > 0)) {
+    if (mode === 'vente' && $('statut_paiement') && $('statut_paiement').value === 'avance' && !(parseFloat($('montant_avance').value) > 0)) {
       e.preventDefault(); toast('Indiquez le montant de l’avance', true); $('montant_avance').focus(); return;
     }
     $('valider').disabled = true;
   });
   // le champ date doit être de type datetime-local (le style global ne le couvre pas)
-  $('date_vente').style.cssText = 'font:inherit;padding:9px 12px;border:1px solid var(--bord);border-radius:10px;background:var(--champ);color:var(--texte);width:100%';
+  if ($('date_vente')) $('date_vente').style.cssText = 'font:inherit;padding:9px 12px;border:1px solid var(--bord);border-radius:10px;background:var(--champ);color:var(--texte);width:100%';
 
   // ── Client ──
   function choisirClient(c) {
@@ -431,11 +456,22 @@
 
   // ── Proforma ouverte en modification : on recharge son panier ──
   if (PF) {
-    const groupes = {};
     PF.lignes.forEach(l => {
-      if (l.kitGroupe && KITS[l.kitId]) { if (!groupes[l.kitGroupe]) { groupes[l.kitGroupe] = 1; ajouterKit(l.kitId, { groupe: l.kitGroupe, silencieux: true }); } }
-      else if (PAR_ID[l.produitId]) ajouter(l.produitId, { qte: l.quantite, prix: l.prix, silencieux: true });
+      const p = PAR_ID[l.produitId] || { nom: l.nom || 'Produit', unite: l.unite || '', prix: l.prix, prixReduit: l.prixReduit, aReduction: false, stock: 0 };
+      if (!PAR_ID[l.produitId]) PAR_ID[l.produitId] = Object.assign({ id: l.produitId }, p);  // produit retiré de la caisse depuis
+      if (l.kitGroupe) {
+        panier.set(l.kitGroupe + ':' + l.produitId, { cle: l.kitGroupe + ':' + l.produitId, produitId: l.produitId, nom: p.nom, unite: p.unite,
+          prix: l.prix, prixCatalogue: p.prix, prixReduit: l.prix, aReduction: false, qte: l.quantite, promo: false,
+          kitId: l.kitId, kitGroupe: l.kitGroupe, kitNom: l.kitNom || (KITS[l.kitId] || {}).nom || 'Kit', aLivrer: !!l.aLivrer });
+      } else {
+        const ex = panier.get(l.produitId);
+        if (ex) { ex.qte += l.quantite; return; }
+        panier.set(l.produitId, { cle: l.produitId, produitId: l.produitId, nom: p.nom, unite: p.unite, prix: l.prix,
+          prixCatalogue: p.prix, prixReduit: l.prixReduit != null ? l.prixReduit : p.prixReduit,
+          aReduction: !!(l.promo || p.aReduction), qte: l.quantite, promo: !!l.promo, kitId: '', kitGroupe: '', kitNom: '', aLivrer: !!l.aLivrer });
+      }
     });
+    rendre();
     if (PF.clientNom || PF.clientId) choisirClient({ id: PF.clientId, nom: PF.clientNom, telephone: PF.clientTel, adresse: PF.clientAdresse });
     $('note').value = PF.note || '';
     if (PF.avecLivraison) { $('avec_livraison').checked = true; $('avec_livraison').onchange(); $('frais_livraison').value = PF.fraisLivraison || ''; $('adresse_livraison').value = PF.adresseLivraison || ''; }
