@@ -8,6 +8,7 @@ Exports PDF (WeasyPrint) et Excel (openpyxl).
 """
 import base64
 import io
+import re
 from datetime import datetime
 
 from django.conf import settings
@@ -17,6 +18,7 @@ from django.utils import timezone
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.hyperlink import Hyperlink
 
 POLICE = "Arial"
 BLEU = "5a44c8"
@@ -56,10 +58,21 @@ def excel_response(wb, nom_fichier):
     return r
 
 
+def nom_onglet(texte, deja_pris=()):
+    """Nom d'onglet valide pour Excel : 31 caractères max, sans [ ] : * ? / \\ et unique dans le classeur."""
+    nom = re.sub(r"[\[\]:*?/\\]", "-", texte).strip("' ")[:31] or "Feuille"
+    base, i = nom, 2
+    while nom.lower() in {n.lower() for n in deja_pris}:
+        suffixe = f" ({i})"
+        nom = base[:31 - len(suffixe)] + suffixe
+        i += 1
+    return nom
+
+
 def feuille(wb, titre, sous_titre, colonnes, premiere=False):
     """colonnes : [(en-tête, largeur, format)] ; retourne (ws, n° de la première ligne de données)."""
     ws = wb.active if premiere else wb.create_sheet()
-    ws.title = titre[:31]
+    ws.title = nom_onglet(titre, [f.title for f in wb.worksheets if f is not ws])
     ws.cell(row=1, column=1, value=f"Bmagik — {titre}").font = Font(name=POLICE, bold=True, size=14, color=BLEU)
     ws.cell(row=2, column=1, value=sous_titre).font = Font(name=POLICE, italic=True, color="5B667A")
     fin = Side(style="thin", color="C9D4E5")
@@ -143,27 +156,89 @@ def excel_mouvements(mouvements, libelle_periode):
 
 # ── État du stock ───────────────────────────────────────────────────────────
 
-def excel_stock(produits, avec_prix):
-    wb = Workbook()
-    cols = [("Réf.", 10, None), ("Article", 32, None), ("Catégorie", 20, None), ("Unité", 10, None),
-            ("Stock", 10, "#,##0"), ("Seuil", 9, "#,##0"), ("Statut", 11, None)]
+def _feuille_stock(wb, titre, sous_titre, produits, avec_prix, avec_categorie, premiere=False):
+    """Une feuille « état du stock » pour une liste de produits ; retourne la feuille."""
+    cols = [("Réf.", 10, None), ("Article", 32, None)]
+    if avec_categorie:
+        cols.append(("Catégorie", 20, None))
+    cols += [("Unité", 10, None), ("Stock", 10, "#,##0"), ("Seuil", 9, "#,##0"), ("Statut", 11, None)]
     if avec_prix:
         cols += [("Prix unitaire (FCFA)", 15, "#,##0"), ("Valeur (FCFA)", 16, "#,##0")]
-    ws, r0 = feuille(wb, "État du stock", f"Stock du magasin au {timezone.localtime():%d/%m/%Y à %H:%M}", cols, premiere=True)
+    L = get_column_letter
+    c_stock = 4 + avec_categorie          # colonne « Stock »
+    c_prix = c_stock + 3                  # colonne « Prix unitaire »
     statuts = {"ok": "OK", "alerte": "Alerte", "critique": "Critique"}
+    ws, r0 = feuille(wb, titre, sous_titre, cols, premiere=premiere)
     r = r0
     for p in produits:
-        vals = [p.reference, p.nom, p.get_categorie_display(), p.unite, p.stock, p.seuil_alerte, statuts[p.statut]]
+        vals = [p.reference, p.nom] + ([p.get_categorie_display()] if avec_categorie else []) \
+            + [p.unite, p.stock, p.seuil_alerte, statuts[p.statut]]
         if avec_prix:
-            vals += [p.prix_unitaire, f"=E{r}*H{r}"]
+            vals += [p.prix_unitaire, f"={L(c_stock)}{r}*{L(c_prix)}{r}"]
         ecrire_ligne(ws, r, vals, cols, fond="FDECEC" if p.statut == "critique" else ("FDF1E3" if p.statut == "alerte" else None))
         r += 1
     if r > r0:
-        tot = ["TOTAL", "", "", "", f"=SUM(E{r0}:E{r - 1})", "", ""]
+        tot = ["TOTAL"] + [""] * (c_stock - 2) + [f"=SUM({L(c_stock)}{r0}:{L(c_stock)}{r - 1})", "", ""]
         if avec_prix:
-            tot += ["", f"=SUM(I{r0}:I{r - 1})"]
+            tot += ["", f"=SUM({L(c_prix + 1)}{r0}:{L(c_prix + 1)}{r - 1})"]
         ecrire_ligne(ws, r, tot, cols, gras=True, fond="E5EEFB")
     fin_feuille(ws, r - 1, len(cols))
+    return ws
+
+
+def excel_stock(produits, avec_prix):
+    """Classeur de l'état du stock :
+    1. « Résumé » : une ligne par catégorie (nombre d'articles, alertes, stock, valeur), avec lien vers son onglet
+    2. un onglet par catégorie (seulement celles qui ont des articles)
+    3. « Tout le stock » : la liste complète, comme avant
+    """
+    from .models import Produit
+
+    wb = Workbook()
+    date = f"au {timezone.localtime():%d/%m/%Y à %H:%M}"
+
+    par_cat = {}
+    for p in produits:
+        par_cat.setdefault(p.categorie, []).append(p)
+    ordre = [code for code, _ in Produit.CATEGORIES if code in par_cat] + \
+        [code for code in par_cat if code not in dict(Produit.CATEGORIES)]
+    libelles = dict(Produit.CATEGORIES)
+
+    # 1. Résumé (rempli après la création des onglets pour connaître leurs noms)
+    cols = [("Catégorie", 26, None), ("Articles", 10, "#,##0"), ("En alerte", 10, "#,##0"),
+            ("Critiques", 10, "#,##0"), ("Stock total", 12, "#,##0")]
+    if avec_prix:
+        cols.append(("Valeur (FCFA)", 18, "#,##0"))
+    resume, r0 = feuille(wb, "Résumé", f"Stock du magasin {date} — par catégorie", cols, premiere=True)
+
+    # 2. Un onglet par catégorie
+    onglets = {}
+    for code in ordre:
+        libelle = libelles.get(code, code or "Sans catégorie")
+        ws = _feuille_stock(wb, libelle, f"{libelle} — stock {date}", par_cat[code], avec_prix, avec_categorie=False)
+        onglets[code] = ws.title
+
+    # 3. Tout le stock
+    _feuille_stock(wb, "Tout le stock", f"Stock du magasin {date}", produits, avec_prix, avec_categorie=True)
+
+    r = r0
+    for code in ordre:
+        lst = par_cat[code]
+        vals = [libelles.get(code, code or "Sans catégorie"), len(lst),
+                sum(1 for p in lst if p.statut == "alerte"), sum(1 for p in lst if p.statut == "critique"),
+                sum(p.stock for p in lst)]
+        if avec_prix:
+            vals.append(sum(p.stock * p.prix_unitaire for p in lst))
+        ecrire_ligne(resume, r, vals, cols)
+        lien = resume.cell(row=r, column=1)
+        lien.hyperlink = Hyperlink(ref=lien.coordinate, location=f"'{onglets[code].replace(chr(39), chr(39) * 2)}'!A1",
+                                   tooltip="Ouvrir l'onglet de cette catégorie")
+        lien.font = Font(name=POLICE, color=BLEU, underline="single")
+        r += 1
+    if r > r0:
+        tot = ["TOTAL"] + [f"=SUM({get_column_letter(c)}{r0}:{get_column_letter(c)}{r - 1})" for c in range(2, len(cols) + 1)]
+        ecrire_ligne(resume, r, tot, cols, gras=True, fond="E5EEFB")
+
     wb.calculation.fullCalcOnLoad = True
     return wb
 
